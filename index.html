@@ -1,0 +1,921 @@
+TEST123<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>카피 연습 플레이어</title>
+<style>
+:root{--bg:#0f1114;--card:#191c21;--card2:#20242a;--line:#2a2f37;--text:#eceff2;--dim:#8d95a1;--acc:#f5a524;--go:#2fcf8a;--yt:#ff4e45;--padH:min(44vh,360px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;font-size:15px}
+body{padding-bottom:16px}
+body.has-pad{padding-bottom:calc(var(--padH) + 16px)}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(15,17,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;letter-spacing:-.02em}
+.brand span{color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;padding:9px 14px;background:var(--acc);color:#1a1200;font-weight:700;white-space:nowrap}
+.btn.yt{background:var(--yt);color:#fff}
+main{padding:12px 12px 0;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.cardhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cardhead b{font-size:15px}
+.cardhead span{color:var(--dim);font-size:13px}
+.yrow{display:grid;grid-template-columns:1fr auto auto;gap:6px}
+.yrow input{min-width:0;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:16px}
+.notice{margin-top:10px;background:#2a1714;border:1px solid #5a2a24;color:#ffb4ac;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55}
+#recent{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+#recent li button{width:100%;text-align:left;border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:9px 12px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#recent li button:before{content:"▶ ";color:var(--yt)}
+.rlabel{margin:12px 2px 0;font-size:12px;color:var(--dim)}
+.empty label{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px;text-align:center;border:2px dashed var(--line);border-radius:12px;cursor:pointer}
+.empty .ico{font-size:34px}
+.empty b{font-size:16px}
+.empty span{color:var(--dim);font-size:13px;line-height:1.5}
+.principles{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.principles li{background:var(--card2);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;color:var(--dim)}
+.principles b{color:var(--text)}
+#fname{font-size:13px;color:var(--dim);margin:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#videoWrap{position:relative;margin-bottom:10px;border-radius:12px;overflow:hidden;background:#000}
+#media{display:block;width:100%;max-height:32vh;background:#000}
+#ytBox{width:100%;aspect-ratio:16/9;max-height:28vh;background:#000}
+#ytBox iframe{display:block;width:100%;height:100%;border:0}
+.tbtns{display:flex;gap:6px}
+.wavebox{position:relative}
+#wave{display:block;width:100%;height:120px;background:var(--card);border:1px solid var(--line);border-radius:12px;touch-action:none}
+body.ytmode #wave{height:64px}
+#waveMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;pointer-events:none;text-align:center;padding:0 10px}
+.timerow{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 10px;font-variant-numeric:tabular-nums;color:var(--dim);font-size:13px}
+#cur{color:var(--text);font-weight:700;font-size:15px}
+.chip{border:1px solid var(--line);background:var(--card2);border-radius:999px;padding:7px 12px;font-size:13px;white-space:nowrap}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#1a1200;font-weight:700}
+.chip.dis{opacity:.35}
+.ab{display:grid;gap:8px}
+.abitem{display:grid;grid-template-columns:28px 56px 56px 1fr 56px 56px;align-items:center;gap:6px}
+.tag{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--acc);color:#1a1200;font-weight:800}
+.abtime{text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
+.nud{border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:9px 0;font-size:13px}
+.btnrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.speed{display:grid;grid-template-columns:48px 44px 1fr 44px 48px;gap:6px;align-items:center}
+.speed button{border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:9px 0;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.presets{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.presets .chip{flex:1;padding:7px 0;min-width:44px}
+#rateV{color:var(--acc)!important;font-weight:800;font-size:18px!important}
+.hint{margin:-4px 0 10px;color:var(--dim);font-size:13px;line-height:1.5}
+.snote{margin:10px 0 0;color:var(--dim);font-size:12px;line-height:1.5}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid4 label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim)}
+.grid4 input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 6px;text-align:center;font-size:16px}
+.stat{margin-top:10px;background:var(--card2);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
+.stat b{color:var(--acc)}
+.bar{height:6px;background:var(--line);border-radius:6px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.sw{position:relative;width:48px;height:28px;flex:none}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{position:absolute;inset:0;background:var(--line);border-radius:28px;transition:.2s}
+.sw span:before{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+span{background:var(--acc)}
+.sw input:checked+span:before{transform:translateX(20px)}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.seg button{border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:9px 0;font-size:13px}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#1a1200;font-weight:700}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--dim)}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.saverow{display:grid;grid-template-columns:1fr auto;gap:8px}
+.saverow input{min-width:0;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:16px}
+#secs{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+#secs li{display:grid;grid-template-columns:1fr 44px;gap:6px}
+#secs li.none{display:block;color:var(--dim);font-size:13px;padding:4px 2px}
+.sec{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:9px 12px}
+.sec span{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.del{border:1px solid var(--line);background:var(--card2);border-radius:10px;color:var(--dim);font-size:18px}
+.help summary{font-weight:700;cursor:pointer}
+.help h4{margin:14px 0 6px;font-size:13px;color:var(--acc)}
+.help p,.help li{font-size:13px;line-height:1.6;color:var(--dim)}
+.help ul{margin:0;padding-left:18px}
+.help kbd{background:var(--card2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12px;color:var(--text)}
+#pad{position:fixed;left:0;right:0;bottom:0;z-index:10;height:var(--padH);background:#0a0c0e;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-rows:42px 1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pb{border:0;border-radius:18px;background:#232830;font-size:30px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;user-select:none;-webkit-user-select:none;transition:transform .06s,filter .06s}
+.pb small{font-size:13px;font-weight:600;color:var(--dim);font-variant-numeric:tabular-nums}
+.pb:active{transform:scale(.97);filter:brightness(1.35)}
+.pb.sm{font-size:13px;font-weight:700;border-radius:12px}
+.pb.sm.on{background:#3a2c0c;color:var(--acc)}
+.pb.play{background:#123b2a;color:var(--go)}
+.pb.play.playing{background:#2a3038;color:var(--text)}
+.pb.play .big{font-size:44px;line-height:1;color:var(--acc)}
+.pb.abk{color:var(--acc)}
+.pb.abk.set{background:#2d2410}
+#toast{position:fixed;left:50%;bottom:calc(var(--padH) + 14px);transform:translateX(-50%) translateY(10px);background:#eceff2;color:#111;font-weight:700;font-size:14px;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.2s;z-index:20;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:380px){.abitem{grid-template-columns:26px 48px 48px 1fr 48px 48px}.grid4 input{font-size:15px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand">카피 연습 <span>플레이어</span></div>
+<label class="btn" for="file">파일 열기</label>
+<input id="file" type="file" accept="audio/*,video/*" hidden>
+</header>
+
+<main>
+<section class="card">
+<div class="yrow">
+<input id="ytUrl" type="url" inputmode="url" autocomplete="off" placeholder="유튜브 링크 붙여넣기">
+<button id="ytPaste" class="chip">붙여넣기</button>
+<button id="ytGo" class="btn yt">열기</button>
+</div>
+<div id="ytNotice" class="notice" hidden></div>
+<div id="recentWrap" hidden><div class="rlabel">최근 연 유튜브</div><ul id="recent"></ul></div>
+</section>
+
+<section id="empty" class="card empty">
+<label for="file">
+<div class="ico">🎸</div>
+<b>또는 휴대폰의 파일 열기</b>
+<span>MP3 · M4A · WAV · MP4 등 음원/영상 (파형 표시 가능)</span>
+</label>
+<ul class="principles">
+<li><b>① 손 떼지 않기</b> — 하단 큰 패드, 블루투스 페달로 조작</li>
+<li><b>② 안 되는 부분만</b> — 재생 중 A·B를 누르면 그 구간만 바로 반복</li>
+<li><b>③ 속도는 조금씩</b> — 정해 둔 횟수를 반복할 때마다 속도가 자동으로 올라감</li>
+</ul>
+</section>
+
+<section id="player" hidden>
+<div id="fname"></div>
+<div id="videoWrap" hidden>
+<video id="media" playsinline webkit-playsinline preload="auto"></video>
+<div id="ytBox" hidden></div>
+</div>
+<div class="wavebox"><canvas id="wave"></canvas><div id="waveMsg"></div></div>
+<div class="timerow"><span id="cur">0:00.0</span><span class="tbtns"><button id="zoom" class="chip">구간 확대</button><button id="mirror" class="chip">좌우 반전</button></span><span id="dur">0:00</span></div>
+
+<div class="card">
+<div class="cardhead"><b>구간 반복</b><span id="loopsN"></span></div>
+<div class="ab">
+<div class="abitem"><span class="tag">A</span><button class="nud" data-w="A" data-d="-0.5">−0.5</button><button class="nud" data-w="A" data-d="-0.05">−0.05</button><span class="abtime" id="aT">—</span><button class="nud" data-w="A" data-d="0.05">+0.05</button><button class="nud" data-w="A" data-d="0.5">+0.5</button></div>
+<div class="abitem"><span class="tag">B</span><button class="nud" data-w="B" data-d="-0.5">−0.5</button><button class="nud" data-w="B" data-d="-0.05">−0.05</button><span class="abtime" id="bT">—</span><button class="nud" data-w="B" data-d="0.05">+0.05</button><button class="nud" data-w="B" data-d="0.5">+0.5</button></div>
+</div>
+<div class="btnrow"><button id="loopTg" class="chip on">반복 켜짐</button><button id="clearAB" class="chip">구간 지우기</button></div>
+</div>
+
+<div class="card">
+<div class="cardhead"><b>속도 (음정 유지)</b><span id="rateV">100%</span></div>
+<div class="speed"><button data-r="-5">−5</button><button data-r="-1">−1</button><input type="range" id="rate" min="25" max="150" step="1" value="100"><button data-r="1">+1</button><button data-r="5">+5</button></div>
+<div class="presets" id="presets"></div>
+<p class="snote" id="speedNote" hidden></p>
+</div>
+
+<div class="card">
+<div class="cardhead"><b>단계별 속도 올리기</b><label class="sw"><input type="checkbox" id="trOn"><span></span></label></div>
+<p class="hint">A·B 구간을 정해 둔 횟수만큼 반복할 때마다 속도가 조금씩 자동으로 올라갑니다.</p>
+<div class="grid4">
+<label>시작 %<input type="number" inputmode="numeric" id="trStart" min="25" max="150"></label>
+<label>목표 %<input type="number" inputmode="numeric" id="trTarget" min="25" max="150"></label>
+<label>올림 %<input type="number" inputmode="numeric" id="trStep" min="1" max="25"></label>
+<label>몇 번마다<input type="number" inputmode="numeric" id="trEvery" min="1" max="20"></label>
+</div>
+<div class="stat" id="trStat"></div>
+</div>
+
+<div class="card">
+<div class="cardhead"><b>반복 사이 쉬기 · 카운트인</b></div>
+<div class="seg" id="gapSeg"><button data-g="0">없음</button><button data-g="1">1초</button><button data-g="2">2초</button><button data-g="3">3초</button><button data-g="4">4초</button></div>
+<label class="chk"><input type="checkbox" id="ci"> 쉬는 동안 카운트 소리(삑) 내기</label>
+</div>
+
+<div class="card">
+<div class="cardhead"><b>저장한 구간</b><span>이 곡 전용</span></div>
+<div class="saverow"><input id="secName" placeholder="예: 2절 솔로 앞부분" maxlength="40"><button id="saveSec" class="btn">현재 구간 저장</button></div>
+<ul id="secs"></ul>
+</div>
+
+<details class="card help">
+<summary>사용법 · 유튜브 · 블루투스 페달</summary>
+<h4>기본 흐름</h4>
+<ul>
+<li>재생하다가 막히는 부분 시작에서 <b>A</b>, 끝에서 <b>B</b>를 누르면 그 구간만 곧바로 반복됩니다.</li>
+<li>타임라인의 주황색 깃발을 끌거나 ±버튼으로 지점을 다듬으세요. <b>구간 확대</b>를 켜면 구간 중심으로 커집니다.</li>
+<li><b>단계별 속도 올리기</b>를 켜면 시작 속도부터 목표 속도까지 자동으로 올라갑니다. 손에 힘이 들어가면 패드의 <b>속도 −5</b>로 한 단계 내리세요.</li>
+</ul>
+<h4>유튜브로 열 때</h4>
+<ul>
+<li>유튜브 앱의 <b>공유 → 링크 복사</b> 후 위 칸에 붙여넣고 <b>열기</b>.</li>
+<li>아이폰은 처음 한 번 <b>영상 화면을 직접 탭</b>해서 재생해야 해요. 그 다음부터는 패드로 조작됩니다.</li>
+<li>일부 공식 뮤직비디오는 소유자가 퍼가기를 막아 두어 열리지 않아요. 같은 곡의 다른 영상(커버, 레슨, 음원 영상)을 쓰세요.</li>
+<li>유튜브는 파형이 없고 타임라인만 보여요. 지점 정확도는 파일보다 약간 떨어집니다.</li>
+<li>링크 주소 끝에 <b>?v=영상ID</b>를 붙여 북마크하면 그 곡이 바로 열립니다.</li>
+</ul>
+<h4>블루투스 페이지 넘김 페달 / 키보드</h4>
+<ul>
+<li><kbd>←</kbd> <kbd>PageUp</kbd> 구간 처음으로 (카운트인 후 재생)</li>
+<li><kbd>→</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd> 재생 · 정지</li>
+<li><kbd>A</kbd> <kbd>[</kbd> A 지점 · <kbd>B</kbd> <kbd>]</kbd> B 지점</li>
+<li><kbd>↑</kbd> <kbd>↓</kbd> 속도 한 단계 · <kbd>L</kbd> 반복 켜기/끄기</li>
+</ul>
+<p>페달을 쓰기 전에 영상 바깥 화면을 한 번 탭해 두세요. 유튜브 영상 위를 마지막으로 누른 상태면 키가 유튜브로 들어갑니다.</p>
+<h4>저장</h4>
+<p>저장한 구간·속도·최근 영상은 이 기기의 이 브라우저에만 남아요. 파일은 어디에도 업로드되지 않습니다.</p>
+</details>
+</section>
+</main>
+
+<div id="pad" hidden>
+<div class="row3">
+<button id="pSlow" class="pb sm">속도 −</button>
+<button id="pLoop" class="pb sm on">반복 ON</button>
+<button id="pFast" class="pb sm">속도 +</button>
+</div>
+<div class="row2">
+<button id="pBack" class="pb">⟲<small>구간 처음</small></button>
+<button id="pPlay" class="pb play">▶<small>재생</small></button>
+</div>
+<div class="row2">
+<button id="pA" class="pb abk">A<small id="pAT">시작점 지정</small></button>
+<button id="pB" class="pb abk">B<small id="pBT">끝점 지정</small></button>
+</div>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const v = $('#media');
+try { v.preservesPitch = true; v.mozPreservesPitch = true; v.webkitPreservesPitch = true; } catch (e) {}
+
+const st = { A: null, B: null, loopOn: true, rate: 100, loops: 0, key: null, sections: [] };
+const cfg = { gap: 1, ci: true, trStart: 60, trTarget: 100, trStep: 5, trEvery: 3 };
+const tr = { on: false, done: 0, reached: false };
+let mode = null; // 'file' | 'yt'
+let loaded = false, dur = 0, inGap = false, gapLeft = 0, gapTimers = [], lastLoop = 0;
+let peaks = null, sr = 44100, zoom = false, vs = 0, ve = 1, objUrl = null;
+let yt = null, ytState = -1, ytReadyP = null, ytId = null, avail = null, wantPlay = false, nudgeTimer = null;
+const BS = 64;
+
+const dpr = () => window.devicePixelRatio || 1;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+function fmt(t, d = 1) {
+if (t == null || !isFinite(t)) return '—';
+const f = Math.pow(10, d), r = Math.round(t * f) / f, m = Math.floor(r / 60), s = (r - m * 60).toFixed(d);
+return m + ':' + (parseFloat(s) < 10 ? '0' : '') + s;
+}
+
+// ---------- storage ----------
+const LS = {
+get(k, def) { try { const x = localStorage.getItem(k); return x == null ? def : JSON.parse(x); } catch (e) { return def; } },
+set(k, val) { try { localStorage.setItem(k, JSON.stringify(val)); } catch (e) {} }
+};
+function saveCfg() { LS.set('cpp:cfg', cfg); }
+function save() { if (st.key) LS.set(st.key, { A: st.A, B: st.B, rate: st.rate, loopOn: st.loopOn, sections: st.sections }); }
+function restore() {
+const d = LS.get(st.key, null);
+st.sections = (d && d.sections) || [];
+if (d) { st.A = d.A ?? null; st.B = d.B ?? null; st.rate = d.rate || 100; st.loopOn = d.loopOn !== false; }
+renderSecs();
+}
+
+// ---------- toast / notice ----------
+let toastT;
+function toast(msg, ms = 1500) {
+const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
+}
+function notice(msg) { const n = $('#ytNotice'); if (!msg) { n.hidden = true; return; } n.textContent = msg; n.hidden = false; }
+
+// ---------- sound ----------
+let actx = null;
+function unlock() {
+if (!actx) { try { const C = window.AudioContext || window.webkitAudioContext; actx = new C(); } catch (e) {} }
+if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+}
+function beep(hi) {
+if (!actx || !cfg.ci) return;
+try {
+const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+o.type = 'sine'; o.frequency.value = hi ? 1568 : 1046;
+g.gain.setValueAtTime(0.0001, t);
+g.gain.exponentialRampToValueAtTime(0.35, t + 0.005);
+g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.12);
+} catch (e) {}
+}
+
+// ---------- wake lock ----------
+let wl = null;
+async function keepAwake() {
+try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {}
+}
+
+// ---------- player adapter (file / youtube) ----------
+const P = {
+time() {
+if (mode === 'yt') { try { return (yt && yt.getCurrentTime && yt.getCurrentTime()) || 0; } catch (e) { return 0; } }
+return v.currentTime || 0;
+},
+paused() { return mode === 'yt' ? !(ytState === 1 || ytState === 3) : v.paused; },
+play() {
+wantPlay = true;
+if (mode === 'yt') {
+try { yt.playVideo(); } catch (e) {}
+clearTimeout(nudgeTimer);
+nudgeTimer = setTimeout(() => { if (wantPlay && mode === 'yt' && ytState !== 1 && ytState !== 3) toast('영상 화면을 한 번 직접 눌러 재생해 주세요', 2600); }, 1800);
+} else { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+keepAwake();
+},
+pause() {
+wantPlay = false;
+if (mode === 'yt') { try { yt.pauseVideo(); } catch (e) {} } else v.pause();
+},
+seek(t, final = true) {
+t = clamp(t, 0, dur || t);
+if (mode === 'yt') { try { yt.seekTo(t, final); } catch (e) {} }
+else { try { v.currentTime = t; } catch (e) {} }
+},
+rate(r) {
+if (mode === 'yt') { try { yt.setPlaybackRate(r); } catch (e) {} }
+else { v.defaultPlaybackRate = r; v.playbackRate = r; }
+}
+};
+
+function teardown() {
+clearGap(); wantPlay = false;
+if (yt) { try { yt.destroy(); } catch (e) {} yt = null; }
+ytState = -1; ytId = null; avail = null;
+try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+peaks = null; dur = 0; zoom = false;
+st.A = st.B = null; st.loops = 0; st.rate = 100; tr.done = 0; tr.reached = false;
+$('#ytBox').innerHTML = ''; $('#ytBox').hidden = true; v.hidden = false;
+$('#mirror').classList.remove('on'); $('#videoWrap').style.transform = '';
+}
+function showPlayer() {
+$('#empty').hidden = true; $('#player').hidden = false;
+$('#pad').hidden = false; document.body.classList.add('has-pad');
+document.body.classList.toggle('ytmode', mode === 'yt');
+$('#recentWrap').hidden = true;
+}
+
+// ---------- file ----------
+$('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+
+function loadFile(f) {
+unlock(); teardown(); notice('');
+mode = 'file';
+objUrl = URL.createObjectURL(f);
+const isVideo = (f.type || '').startsWith('video');
+$('#videoWrap').hidden = !isVideo;
+$('#mirror').hidden = !isVideo;
+$('#fname').textContent = f.name;
+st.key = 'cpp:' + f.name + ':' + f.size;
+restore();
+showPlayer();
+v.src = objUrl; v.load();
+loaded = true;
+renderWave(); ui();
+decode(f);
+}
+
+function onDur() {
+if (mode !== 'file') return;
+if (isFinite(v.duration) && v.duration > 0) { dur = v.duration; $('#dur').textContent = fmt(dur, 0); P.rate(st.rate / 100); renderWave(); ui(); }
+}
+v.addEventListener('loadedmetadata', onDur);
+v.addEventListener('durationchange', onDur);
+v.addEventListener('error', () => { if (mode === 'file' && v.getAttribute('src')) toast('이 파일은 이 브라우저에서 재생할 수 없어요'); });
+v.addEventListener('play', () => mode === 'file' && ui());
+v.addEventListener('pause', () => mode === 'file' && ui());
+v.addEventListener('ended', () => { if (mode !== 'file') return; if (loopActive()) loopEnd(); else ui(); });
+v.addEventListener('timeupdate', () => mode === 'file' && checkLoop());
+
+function setWaveMsg(m) { $('#waveMsg').textContent = m; }
+async function decode(f) {
+setWaveMsg('파형 분석 중…');
+const myKey = st.key;
+try {
+const buf = await f.arrayBuffer();
+const C = window.AudioContext || window.webkitAudioContext;
+const ctx = new C();
+const ab = await new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+if (myKey !== st.key) return;
+sr = ab.sampleRate;
+const n = ab.length, nb = Math.ceil(n / BS), pk = new Float32Array(nb);
+for (let c = 0; c < ab.numberOfChannels; c++) {
+const d = ab.getChannelData(c);
+for (let b = 0; b < nb; b++) {
+let m = 0; const e = Math.min(n, (b + 1) * BS);
+for (let i = b * BS; i < e; i++) { const x = d[i] < 0 ? -d[i] : d[i]; if (x > m) m = x; }
+if (m > pk[b]) pk[b] = m;
+}
+}
+let mx = 0; for (let b = 0; b < nb; b++) if (pk[b] > mx) mx = pk[b];
+if (mx > 0) for (let b = 0; b < nb; b++) pk[b] /= mx;
+peaks = pk;
+if (!dur) { dur = ab.duration; $('#dur').textContent = fmt(dur, 0); }
+try { ctx.close(); } catch (e) {}
+setWaveMsg(''); renderWave();
+} catch (err) {
+if (myKey !== st.key) return;
+peaks = null; setWaveMsg('파형은 못 그렸지만 재생과 구간 반복은 됩니다'); renderWave();
+}
+}
+
+// ---------- youtube ----------
+function parseYT(s) {
+s = (s || '').trim();
+if (!s) return null;
+if (/^[\w-]{11}$/.test(s)) return s;
+try {
+const u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s);
+const h = u.hostname.replace(/^(www|m|music)\./, '');
+let id = null;
+if (h === 'youtu.be') id = u.pathname.split('/')[1];
+else if (/(^|\.)youtube(-nocookie)?\.com$/.test(h)) {
+id = u.searchParams.get('v');
+if (!id) { const m = u.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/); if (m) id = m[2]; }
+}
+if (id) { id = id.slice(0, 11); if (/^[\w-]{11}$/.test(id)) return id; }
+} catch (e) {}
+return null;
+}
+function loadYTApi() {
+if (window.YT && window.YT.Player) return Promise.resolve();
+if (ytReadyP) return ytReadyP;
+ytReadyP = new Promise((res, rej) => {
+const prev = window.onYouTubeIframeAPIReady;
+window.onYouTubeIframeAPIReady = () => { if (typeof prev === 'function') try { prev(); } catch (e) {} res(); };
+const s = document.createElement('script');
+s.src = 'https://www.youtube.com/iframe_api';
+s.onerror = () => rej(new Error('blocked'));
+document.head.appendChild(s);
+setTimeout(() => rej(new Error('timeout')), 12000);
+}).catch(err => { ytReadyP = null; throw err; });
+return ytReadyP;
+}
+const BLOCKED_MSG = '유튜브 플레이어를 불러오지 못했어요. 인터넷 연결을 확인해 주세요. Claude 앱 안에서 이 페이지를 연 경우에는 보안 설정상 유튜브가 막혀 있어서, 따로 올린 웹 주소에서 열어야 합니다. (휴대폰 파일은 여기서도 열려요)';
+
+async function openYT(id) {
+unlock(); notice('');
+$('#ytGo').disabled = true; $('#ytGo').textContent = '…';
+try { await loadYTApi(); }
+catch (e) { notice(BLOCKED_MSG); $('#ytGo').disabled = false; $('#ytGo').textContent = '열기'; return; }
+$('#ytGo').disabled = false; $('#ytGo').textContent = '열기';
+teardown();
+mode = 'yt'; ytId = id; loaded = true;
+st.key = 'cpp:yt:' + id;
+restore();
+$('#fname').textContent = 'YouTube · ' + id;
+$('#videoWrap').hidden = false; v.hidden = true; $('#mirror').hidden = false;
+const box = $('#ytBox'); box.hidden = false; box.innerHTML = '<div id="ytp"></div>';
+showPlayer();
+setWaveMsg('');
+const vars = { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, fs: 0, iv_load_policy: 3 };
+if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
+yt = new YT.Player('ytp', {
+videoId: id, width: '100%', height: '100%', playerVars: vars,
+events: {
+onReady: () => {
+try { dur = yt.getDuration() || 0; } catch (e) {}
+$('#dur').textContent = fmt(dur, 0);
+try { const t = yt.getVideoData().title; if (t) { $('#fname').textContent = t; addRecent(id, t); } else addRecent(id, id); } catch (e) { addRecent(id, id); }
+probeRates();
+renderWave(); ui();
+},
+onStateChange: e => {
+ytState = e.data;
+if (e.data === 1 || e.data === 3) clearTimeout(nudgeTimer);
+if (e.data === 1 && !dur) { try { dur = yt.getDuration() || 0; $('#dur').textContent = fmt(dur, 0); renderWave(); } catch (er) {} }
+if (e.data === 0) { if (loopActive()) loopEnd(); }
+ui();
+},
+onPlaybackRateChange: e => {
+const r = Math.round(e.data * 100);
+if (r !== st.rate) { st.rate = r; save(); ui(); }
+},
+onError: e => {
+const m = { 2: '링크의 영상 ID가 올바르지 않아요.', 5: '이 기기에서 재생할 수 없는 영상이에요.', 100: '영상을 찾을 수 없어요 (삭제 또는 비공개).', 101: '영상 소유자가 다른 사이트에서의 재생을 막아 두었어요. 같은 곡의 다른 영상(커버·레슨·음원 영상)을 써 보세요.', 150: '영상 소유자가 다른 사이트에서의 재생을 막아 두었어요. 같은 곡의 다른 영상(커버·레슨·음원 영상)을 써 보세요.', 153: '이 페이지 주소에서는 유튜브가 재생을 허용하지 않아요. https 웹 주소에 올린 페이지에서 열어 주세요.' };
+notice(m[e.data] || ('유튜브 재생 오류 (' + e.data + ')'));
+}
+}
+});
+try { if (window.top === window && /^https?:$/.test(location.protocol)) history.replaceState(null, '', location.pathname + '?v=' + id); } catch (e) {}
+}
+
+// Find out whether this embed accepts fine speeds (e.g. 95%) or only fixed steps.
+function probeRates() {
+let list = [];
+try { list = (yt.getAvailablePlaybackRates() || []).map(r => Math.round(r * 100)).filter(r => r >= 25 && r <= 150); } catch (e) {}
+if (!list.length) list = [25, 50, 75, 100, 125, 150];
+avail = list;
+try {
+yt.setPlaybackRate(0.95);
+setTimeout(() => {
+let r = 1; try { r = yt.getPlaybackRate(); } catch (e) {}
+if (Math.abs(r - 0.95) < 0.001) avail = null;
+setRate(st.rate, true); ui();
+}, 500);
+} catch (e) { setRate(st.rate, true); }
+}
+
+function addRecent(id, title) {
+let r = LS.get('cpp:recent', []);
+r = r.filter(x => x.id !== id); r.unshift({ id, title }); r = r.slice(0, 8);
+LS.set('cpp:recent', r);
+}
+function renderRecent() {
+const r = LS.get('cpp:recent', []), ul = $('#recent');
+ul.innerHTML = '';
+if (!r.length || loaded) { $('#recentWrap').hidden = true; return; }
+r.forEach(x => {
+const li = document.createElement('li'), b = document.createElement('button');
+b.textContent = x.title || x.id;
+b.addEventListener('click', () => { $('#ytUrl').value = 'https://youtu.be/' + x.id; openYT(x.id); });
+li.append(b); ul.append(li);
+});
+$('#recentWrap').hidden = false;
+}
+function goUrl() {
+const id = parseYT($('#ytUrl').value);
+if (!id) { notice('유튜브 링크를 알아볼 수 없어요. 유튜브 앱에서 공유 → 링크 복사로 가져와 주세요.'); return; }
+$('#ytUrl').blur();
+openYT(id);
+}
+$('#ytGo').addEventListener('click', goUrl);
+$('#ytUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); goUrl(); } });
+$('#ytPaste').addEventListener('click', async () => {
+try {
+const t = await navigator.clipboard.readText();
+if (t) { $('#ytUrl').value = t.trim(); if (parseYT(t)) goUrl(); else notice('복사된 내용이 유튜브 링크가 아니에요.'); return; }
+} catch (e) {}
+$('#ytUrl').focus(); toast('칸을 길게 눌러 붙여넣기 하세요');
+});
+
+// ---------- waveform / timeline ----------
+const cv = $('#wave'), cx = cv.getContext('2d'), off = document.createElement('canvas');
+function viewRange() {
+if (zoom && st.A != null && st.B != null) {
+const p = Math.max(0.5, (st.B - st.A) * 0.2);
+return [Math.max(0, st.A - p), Math.min(dur || st.B + p, st.B + p)];
+}
+return [0, dur || 1];
+}
+const tx = t => (t - vs) / (ve - vs) * cv.width;
+function renderWave() {
+const r = cv.getBoundingClientRect(); if (!r.width) return;
+const d = dpr();
+cv.width = off.width = Math.round(r.width * d);
+cv.height = off.height = Math.round(r.height * d);
+[vs, ve] = viewRange();
+const o = off.getContext('2d'), W = off.width, H = off.height;
+o.clearRect(0, 0, W, H); o.fillStyle = '#4a525e';
+if (!peaks || !dur) {
+o.fillRect(0, H / 2 - 2 * d, W, 4 * d);
+if (dur) { // second ticks every 10s (or 1s when zoomed)
+const span = ve - vs, stepS = span > 60 ? 10 : span > 15 ? 5 : 1;
+o.fillStyle = '#3a414c';
+for (let s = Math.ceil(vs / stepS) * stepS; s <= ve; s += stepS) { const x = (s - vs) / span * W; o.fillRect(x, H / 2 - 8 * d, d, 16 * d); }
+}
+return;
+}
+const bps = sr / BS, step = Math.max(2, Math.round(d * 3));
+for (let x = 0; x < W; x += step) {
+const t0 = vs + x / W * (ve - vs), t1 = vs + (x + step) / W * (ve - vs);
+const b0 = Math.floor(t0 * bps), b1 = Math.max(b0 + 1, Math.floor(t1 * bps));
+let m = 0; for (let b = b0; b < b1 && b < peaks.length; b++) if (peaks[b] > m) m = peaks[b];
+const h = Math.max(d, m * H * 0.88);
+o.fillRect(x, (H - h) / 2, step - Math.max(1, Math.round(d)), h);
+}
+}
+function draw() {
+const W = cv.width, H = cv.height; if (!W) return;
+cx.clearRect(0, 0, W, H); cx.drawImage(off, 0, 0);
+if (!dur) return;
+const d = dpr();
+if (st.A != null && st.B != null) {
+const xa = tx(st.A), xb = tx(st.B);
+cx.globalCompositeOperation = 'source-atop';
+cx.fillStyle = st.loopOn ? '#f5a524' : '#a7afba'; cx.fillRect(xa, 0, xb - xa, H);
+cx.globalCompositeOperation = 'destination-over';
+cx.fillStyle = st.loopOn ? 'rgba(245,165,36,.13)' : 'rgba(255,255,255,.05)'; cx.fillRect(xa, 0, xb - xa, H);
+cx.globalCompositeOperation = 'source-over';
+}
+cx.font = `800 ${11 * d}px sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+for (const [n, t] of [['A', st.A], ['B', st.B]]) {
+if (t == null) continue;
+const x = tx(t), fw = 18 * d, fx = n === 'A' ? x : x - fw;
+cx.fillStyle = '#f5a524'; cx.fillRect(x - d, 0, 2 * d, H); cx.fillRect(fx, 0, fw, fw);
+cx.fillStyle = '#1a1200'; cx.fillText(n, fx + fw / 2, fw / 2 + d * 0.5);
+}
+const px = tx(drag === 'seek' && dragT != null ? dragT : P.time());
+cx.fillStyle = '#ffffff'; cx.fillRect(px - d, 0, 2 * d, H);
+}
+let drag = null, dragT = null;
+function tAt(e) { const r = cv.getBoundingClientRect(); return clamp(vs + (e.clientX - r.left) / r.width * (ve - vs), 0, dur); }
+cv.addEventListener('pointerdown', e => {
+if (!dur) return;
+unlock();
+const t = tAt(e), thr = (ve - vs) * 0.06;
+const dA = st.A != null ? Math.abs(t - st.A) : Infinity, dB = st.B != null ? Math.abs(t - st.B) : Infinity;
+drag = Math.min(dA, dB) < thr ? (dA <= dB ? 'A' : 'B') : 'seek';
+try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+moveDrag(e);
+});
+cv.addEventListener('pointermove', e => { if (drag) moveDrag(e); });
+const endDrag = () => {
+if (!drag) return;
+const was = drag; drag = null;
+if (was === 'seek') { if (dragT != null) P.seek(dragT, true); dragT = null; lastLoop = performance.now(); }
+else { if (zoom) renderWave(); save(); }
+ui();
+};
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+function moveDrag(e) {
+const t = tAt(e);
+if (drag === 'A') st.A = st.B != null ? Math.min(t, st.B - 0.05) : t;
+else if (drag === 'B') st.B = Math.max(t, (st.A ?? 0) + 0.05);
+else { clearGap(); dragT = t; if (mode === 'file') P.seek(t); else P.seek(t, false); }
+ui();
+}
+window.addEventListener('resize', () => renderWave());
+
+// ---------- playback ----------
+const loopActive = () => st.loopOn && st.A != null && st.B != null && st.B > st.A;
+function togglePlay() {
+if (!loaded) return; unlock();
+if (inGap) { clearGap(); P.pause(); ui(); return; }
+if (P.paused()) {
+const t = P.time();
+if (loopActive() && (t >= st.B || t < st.A - 0.01)) { P.seek(st.A); lastLoop = performance.now(); }
+P.play();
+} else P.pause();
+ui();
+}
+function clearGap() { gapTimers.forEach(clearTimeout); gapTimers = []; inGap = false; }
+function startGap() {
+const n = cfg.gap; inGap = true;
+for (let i = 0; i < n; i++) gapTimers.push(setTimeout(() => { gapLeft = n - i; beep(i === n - 1); ui(); }, i * 1000));
+gapTimers.push(setTimeout(() => { inGap = false; gapTimers = []; lastLoop = performance.now(); P.play(); ui(); }, n * 1000));
+}
+function goA(autoplay) {
+if (!loaded) return; unlock(); clearGap();
+const t = st.A != null ? st.A : 0;
+lastLoop = performance.now();
+if (autoplay && cfg.gap > 0) { P.pause(); P.seek(t); gapLeft = cfg.gap; startGap(); }
+else { P.seek(t); if (autoplay) P.play(); }
+ui();
+}
+function checkLoop() {
+if (!loopActive() || inGap || P.paused() || drag) return;
+// YouTube reports the old position for a moment after a seek, so wait longer there.
+if (performance.now() - lastLoop < (mode === 'yt' ? 900 : 200)) return;
+if (P.time() >= st.B) loopEnd();
+}
+
+// ---------- speed ----------
+// avail: null = any whole-percent speed; otherwise the only speeds this source accepts.
+const coarse = () => !!(avail && avail.length);
+function snap(p) {
+if (!coarse()) return clamp(Math.round(p), 25, 150);
+let best = avail[0]; for (const a of avail) if (Math.abs(a - p) < Math.abs(best - p)) best = a;
+return best;
+}
+function setRate(p, quiet) { st.rate = snap(p); P.rate(st.rate / 100); save(); if (!quiet) ui(); }
+function nextRate(dir, amt) {
+if (!coarse()) return clamp(st.rate + dir * amt, 25, 150);
+const c = avail.filter(a => dir > 0 ? a > st.rate : a < st.rate);
+return c.length ? (dir > 0 ? Math.min(...c) : Math.max(...c)) : st.rate;
+}
+function bump(dir, amt = 5, quiet) {
+if (!loaded) return;
+const n = nextRate(dir, amt);
+if (n === st.rate) { if (!quiet) toast(dir > 0 ? '가장 빠른 속도예요' : '가장 느린 속도예요'); return; }
+setRate(n); if (!quiet) toast('속도 ' + st.rate + '%');
+}
+$$('.speed button').forEach(b => b.addEventListener('click', () => { const r = parseInt(b.dataset.r, 10); bump(Math.sign(r), Math.abs(r), true); }));
+$('#rate').addEventListener('input', e => setRate(+e.target.value));
+$('#rate').addEventListener('change', e => e.target.blur());
+const presets = [50, 60, 70, 80, 90, 100];
+$('#presets').innerHTML = presets.map(p => `<button class="chip" data-p="${p}">${p}</button>`).join('');
+$$('#presets .chip').forEach(b => b.addEventListener('click', () => setRate(+b.dataset.p)));
+
+// ---------- trainer ----------
+function loopEnd() {
+lastLoop = performance.now();
+st.loops++;
+if (tr.on) {
+tr.done++;
+if (tr.done >= cfg.trEvery) {
+tr.done = 0;
+if (st.rate < cfg.trTarget) {
+let next;
+if (coarse()) { const c = avail.filter(a => a > st.rate && a <= cfg.trTarget); next = c.length ? Math.min(...c) : null; }
+else next = Math.min(cfg.trTarget, st.rate + cfg.trStep);
+if (next != null) {
+setRate(next);
+if (st.rate >= cfg.trTarget) { tr.reached = true; toast(`목표 ${st.rate}% 도달! 🎉`); }
+else toast(`속도 ${st.rate}% ↑`);
+} else if (!tr.reached) { tr.reached = true; toast(`이 영상에서 갈 수 있는 최고 속도 ${st.rate}%`); }
+}
+}
+}
+goA(true);
+}
+const trFields = { trStart: [25, 150], trTarget: [25, 150], trStep: [1, 25], trEvery: [1, 20] };
+for (const [id, [lo, hi]] of Object.entries(trFields)) {
+const el = $('#' + id);
+el.addEventListener('change', () => {
+let x = parseInt(el.value, 10); if (!isFinite(x)) x = cfg[id];
+cfg[id] = clamp(x, lo, hi); el.value = cfg[id]; saveCfg(); ui();
+});
+}
+$('#trOn').addEventListener('change', e => {
+tr.on = e.target.checked; tr.done = 0; tr.reached = false;
+if (tr.on) {
+if (cfg.trTarget < cfg.trStart) { cfg.trTarget = cfg.trStart; $('#trTarget').value = cfg.trTarget; saveCfg(); }
+setRate(cfg.trStart);
+toast(loopActive() ? `${st.rate}%부터 시작` : 'A·B 구간을 지정하면 반복마다 속도가 올라가요');
+}
+ui();
+});
+
+// ---------- A / B ----------
+function afterAB() { if (zoom) renderWave(); save(); ui(); }
+function setA() {
+if (!loaded) return;
+const t = P.time(); st.A = t;
+if (st.B != null && st.B <= t + 0.05) st.B = null;
+st.loops = 0; tr.done = 0;
+afterAB(); toast('A 지점 ' + fmt(t));
+}
+function setB() {
+if (!loaded) return;
+const t = P.time();
+if (st.A == null) st.A = 0;
+if (t <= st.A + 0.05) { toast('B는 A보다 뒤에 찍어 주세요'); return; }
+st.B = t; st.loops = 0; tr.done = 0;
+afterAB();
+if (st.loopOn) { toast('이 구간 반복 시작'); if (!P.paused()) goA(true); }
+else toast('B 지점 ' + fmt(t));
+}
+$$('.nud').forEach(b => b.addEventListener('click', () => {
+const w = b.dataset.w, d = parseFloat(b.dataset.d);
+if (st[w] == null) { toast(w + ' 지점을 먼저 지정하세요'); return; }
+if (w === 'A') st.A = clamp(st.A + d, 0, st.B != null ? st.B - 0.05 : dur);
+else st.B = clamp(st.B + d, (st.A ?? 0) + 0.05, dur || st.B + d);
+afterAB();
+}));
+function toggleLoop() { st.loopOn = !st.loopOn; save(); ui(); toast(st.loopOn ? '구간 반복 켜짐' : '구간 반복 꺼짐'); }
+$('#loopTg').addEventListener('click', toggleLoop);
+$('#clearAB').addEventListener('click', () => { st.A = st.B = null; st.loops = 0; zoom = false; renderWave(); save(); ui(); });
+$('#zoom').addEventListener('click', () => {
+if (!zoom && (st.A == null || st.B == null)) { toast('A·B 구간을 먼저 지정하세요'); return; }
+zoom = !zoom; renderWave(); ui();
+});
+$('#mirror').addEventListener('click', () => {
+const on = !$('#mirror').classList.contains('on'); $('#mirror').classList.toggle('on', on);
+const tgt = mode === 'yt' ? $('#ytBox') : v; tgt.style.transform = on ? 'scaleX(-1)' : '';
+});
+
+// ---------- gap ----------
+$$('#gapSeg button').forEach(b => b.addEventListener('click', () => { cfg.gap = +b.dataset.g; saveCfg(); ui(); }));
+$('#ci').addEventListener('change', e => { cfg.ci = e.target.checked; saveCfg(); });
+
+// ---------- sections ----------
+$('#saveSec').addEventListener('click', () => {
+if (st.A == null || st.B == null) { toast('A·B 구간을 먼저 지정하세요'); return; }
+const name = $('#secName').value.trim() || `구간 ${st.sections.length + 1}`;
+st.sections.push({ name, A: st.A, B: st.B, rate: st.rate });
+$('#secName').value = ''; $('#secName').blur();
+save(); renderSecs(); toast('저장했어요');
+});
+function renderSecs() {
+const ul = $('#secs'); ul.innerHTML = '';
+if (!st.sections.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = '아직 저장한 구간이 없어요'; ul.append(li); return; }
+st.sections.forEach((s, i) => {
+const li = document.createElement('li');
+const b = document.createElement('button'); b.className = 'sec';
+const nb = document.createElement('b'); nb.textContent = s.name;
+const sp = document.createElement('span'); sp.textContent = `${fmt(s.A)} – ${fmt(s.B)} · 마지막 속도 ${s.rate}%`;
+b.append(nb, sp);
+b.addEventListener('click', () => {
+st.A = s.A; st.B = s.B; st.loops = 0; tr.done = 0;
+if (!tr.on) setRate(s.rate);
+afterAB(); goA(false); toast(s.name);
+});
+const x = document.createElement('button'); x.className = 'del'; x.textContent = '×'; x.setAttribute('aria-label', '삭제');
+x.addEventListener('click', () => { st.sections.splice(i, 1); save(); renderSecs(); });
+li.append(b, x); ul.append(li);
+});
+}
+
+// ---------- pad ----------
+$('#pPlay').addEventListener('click', togglePlay);
+$('#pBack').addEventListener('click', () => goA(true));
+$('#pA').addEventListener('click', setA);
+$('#pB').addEventListener('click', setB);
+$('#pSlow').addEventListener('click', () => bump(-1, 5));
+$('#pFast').addEventListener('click', () => bump(1, 5));
+$('#pLoop').addEventListener('click', toggleLoop);
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+
+// ---------- keyboard / pedal ----------
+document.addEventListener('keydown', e => {
+if (e.target.closest && e.target.closest('input:not([type=range]):not([type=checkbox])')) return;
+const k = e.key;
+const handled = [' ', 'ArrowRight', 'PageDown', 'ArrowLeft', 'PageUp', 'ArrowUp', 'ArrowDown', 'a', 'A', 'b', 'B', '[', ']', 'l', 'L', 'k', 'K'];
+if (!handled.includes(k)) return;
+e.preventDefault();
+if (e.repeat && k !== 'ArrowUp' && k !== 'ArrowDown') return;
+switch (k) {
+case ' ': case 'k': case 'K': case 'ArrowRight': case 'PageDown': togglePlay(); break;
+case 'ArrowLeft': case 'PageUp': goA(true); break;
+case 'a': case 'A': case '[': setA(); break;
+case 'b': case 'B': case ']': setB(); break;
+case 'ArrowUp': bump(1, 5); break;
+case 'ArrowDown': bump(-1, 5); break;
+case 'l': case 'L': toggleLoop(); break;
+}
+});
+
+// ---------- headphone / remote buttons (file mode) ----------
+if ('mediaSession' in navigator) {
+const ms = navigator.mediaSession, set = (a, f) => { try { ms.setActionHandler(a, f); } catch (e) {} };
+set('play', () => { if (P.paused()) togglePlay(); });
+set('pause', () => { if (!P.paused() || inGap) togglePlay(); });
+set('previoustrack', () => goA(true));
+set('nexttrack', () => bump(1, tr.on ? cfg.trStep : 5));
+}
+
+// ---------- ui ----------
+function ui() {
+const pp = $('#pPlay'), paused = P.paused();
+if (inGap) pp.innerHTML = `<span class="big">${gapLeft}</span><small>준비…</small>`;
+else pp.innerHTML = paused ? '▶<small>재생</small>' : '❚❚<small>정지</small>';
+pp.classList.toggle('playing', !paused && !inGap);
+$('#aT').textContent = fmt(st.A, 2); $('#bT').textContent = fmt(st.B, 2);
+$('#pAT').textContent = st.A != null ? fmt(st.A) : '시작점 지정';
+$('#pBT').textContent = st.B != null ? fmt(st.B) : '끝점 지정';
+$('#pA').classList.toggle('set', st.A != null); $('#pB').classList.toggle('set', st.B != null);
+$('#loopTg').textContent = st.loopOn ? '반복 켜짐' : '반복 꺼짐';
+$('#loopTg').classList.toggle('on', st.loopOn);
+$('#pLoop').textContent = st.loopOn ? '반복 ON' : '반복 OFF';
+$('#pLoop').classList.toggle('on', st.loopOn);
+$('#loopsN').textContent = loopActive() ? `${st.loops}회 반복 · 구간 ${(st.B - st.A).toFixed(1)}초` : (st.A != null && st.B != null ? '반복 꺼짐' : 'A·B를 지정하세요');
+$('#zoom').classList.toggle('on', zoom);
+$('#rateV').textContent = st.rate + '%';
+$('#rate').value = st.rate;
+$$('#presets .chip').forEach(b => { const p = +b.dataset.p; b.classList.toggle('on', p === st.rate); b.classList.toggle('dis', coarse() && !avail.includes(p)); });
+const sn = $('#speedNote');
+if (coarse()) { sn.hidden = false; sn.textContent = `이 유튜브 영상은 ${avail.join(' · ')}% 속도만 지원해요. 버튼과 단계별 올리기가 이 단위로 움직입니다. 더 촘촘한 속도가 필요하면 음원 파일로 열어 주세요.`; }
+else sn.hidden = true;
+$$('#gapSeg button').forEach(b => b.classList.toggle('on', +b.dataset.g === cfg.gap));
+$('#ci').checked = cfg.ci;
+$('#trOn').checked = tr.on;
+const s = $('#trStat');
+if (!tr.on) {
+const steps = Math.max(0, Math.ceil((cfg.trTarget - cfg.trStart) / cfg.trStep));
+s.innerHTML = `<b>${cfg.trStart}%</b>에서 <b>${cfg.trTarget}%</b>까지 · ${cfg.trEvery}번 반복할 때마다 +${cfg.trStep}% · 약 ${steps * cfg.trEvery + cfg.trEvery}번 반복이면 목표 도달`;
+} else {
+const span = Math.max(1, cfg.trTarget - cfg.trStart), prog = clamp((st.rate - cfg.trStart) / span, 0, 1);
+const msg = (st.rate >= cfg.trTarget || tr.reached)
+? `<b>${st.rate}%</b> 도달! 이 속도로 계속 반복합니다.`
+: `지금 <b>${st.rate}%</b> → 목표 ${cfg.trTarget}% · 다음 단계까지 <b>${cfg.trEvery - tr.done}번</b> 남음${loopActive() ? '' : ' (A·B 구간 필요)'}`;
+s.innerHTML = msg + `<div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>`;
+}
+}
+
+// ---------- frame loop ----------
+let lastCur = '';
+function tick() {
+if (mode === 'yt') {
+checkLoop();
+if (!dur && yt && yt.getDuration) { try { const d = yt.getDuration(); if (d) { dur = d; $('#dur').textContent = fmt(dur, 0); renderWave(); } } catch (e) {} }
+} else if (mode === 'file') checkLoop();
+draw();
+const c = fmt(drag === 'seek' && dragT != null ? dragT : P.time()); if (c !== lastCur) { $('#cur').textContent = c; lastCur = c; }
+requestAnimationFrame(tick);
+}
+
+Object.assign(cfg, LS.get('cpp:cfg', {}));
+for (const id of Object.keys(trFields)) $('#' + id).value = cfg[id];
+ui(); renderRecent();
+requestAnimationFrame(tick);
+
+// Open ?v=ID or ?url=... directly (bookmarkable songs).
+try {
+const q = new URLSearchParams(location.search);
+const id = parseYT(q.get('v') || q.get('url') || '');
+if (id) { $('#ytUrl').value = 'https://youtu.be/' + id; openYT(id); }
+} catch (e) {}
+})();
+</script>
+</body>
+</html>
