@@ -969,15 +969,20 @@ function gisLoad() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
   return gisP || (gisP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = res; s.onerror = () => { gisP = null; rej(new Error('구글에 연결할 수 없어요')); }; document.head.appendChild(s); }));
 }
-async function gdConnect(prompt) {
-  if (!GCID) { gdStatus('구글 연결 설정이 아직 안 됐어요 (Client ID 필요)', true); return; }
-  try { await gisLoad(); } catch (e) { gdStatus(e.message, true); return; }
+function gdTc() {
   if (!sync.tc) sync.tc = google.accounts.oauth2.initTokenClient({
     client_id: GCID, scope: 'https://www.googleapis.com/auth/drive.appdata',
     callback: r => { sync.asking = false; if (r.error) { gdStatus('연결 실패: ' + r.error, true); return; } sync.tok = r.access_token; sync.exp = Date.now() + ((r.expires_in || 3600) - 120) * 1000; store.set('pp:sync', { on: true }); gdStatus('연결됨 · 맞추는 중…'); gdSync(); },
     error_callback: e => { sync.asking = false; gdStatus(e && e.type === 'popup_closed' ? '연결 창이 닫혔어요. 다시 눌러 주세요' : '연결하지 못했어요 (팝업이 막혔으면 허용해 주세요)', true); }
   });
-  sync.asking = true; sync.tc.requestAccessToken({ prompt });
+  return sync.tc;
+}
+// The Google window must open right inside the tap, so the Google script is loaded ahead of time.
+const gisReady = () => !!(window.google && google.accounts && google.accounts.oauth2);
+async function gdConnect(prompt) {
+  if (!GCID) { gdStatus('구글 연결 설정이 아직 안 됐어요 (Client ID 필요)', true); return; }
+  if (!gisReady()) { gdStatus('구글 준비 중… 잠시 뒤 다시 눌러 주세요'); try { await gisLoad(); gdTc(); gdStatus('준비됐어요. 한 번 더 눌러 주세요'); } catch (e) { gdStatus(e.message, true); } return; }
+  sync.asking = true; gdTc().requestAccessToken({ prompt });
 }
 async function gdFetch(url, opt = {}) {
   opt.headers = Object.assign({ Authorization: 'Bearer ' + sync.tok }, opt.headers || {});
@@ -1035,11 +1040,13 @@ async function gdSync() {
 function gdDirty() { if (!syncOn()) return; clearTimeout(sync.t); sync.t = setTimeout(gdSync, 4000); }
 $('#gd').onclick = () => { if (sync.tok && Date.now() < sync.exp) { gdStatus('맞추는 중…'); gdSync(); } else gdConnect(syncOn() ? '' : 'consent'); };
 $('#gdOff').onclick = () => { try { if (sync.tok) google.accounts.oauth2.revoke(sync.tok, () => {}); } catch (e) {} sync.tok = null; sync.fileId = null; store.del('pp:sync'); gdStatus('연결을 끊었어요. 기록은 이 브라우저에 그대로 있어요'); };
-// Google tokens last an hour and need a click to renew: renew on the first click after that.
-document.addEventListener('pointerdown', e => {
-  if (!GCID || !syncOn() || sync.asking || (sync.tok && Date.now() < sync.exp) || e.target.closest('#gd,#gdOff')) return;
+// Google tokens last an hour and need a tap to renew: renew on the first tap after that.
+// 'click' (not pointerdown) so phones count it as a real tap and don't block the Google window.
+document.addEventListener('click', e => {
+  if (!GCID || !syncOn() || sync.asking || (sync.tok && Date.now() < sync.exp) || e.target.closest('#gd,#gdOff') || !gisReady()) return;
   gdConnect('');
 }, true);
+if (GCID) setTimeout(() => gisLoad().then(gdTc).catch(() => {}), 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sync.tok && Date.now() - sync.last > 30000) gdSync(); });
 setInterval(() => { if (sync.tok && !document.hidden && Date.now() - sync.last > 120000) gdSync(); }, 30000);
 gdStatus(syncOn() ? '화면을 한 번 누르면 드라이브에 연결해요' : '연결하면 PC와 폰의 기록이 자동으로 맞춰져요');
