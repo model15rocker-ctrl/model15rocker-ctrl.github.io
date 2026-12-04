@@ -335,7 +335,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} if (k.startsWith('pp:v:')) { const d = store.get('pp:del', {}); d[k.slice(5)] = Date.now(); store.set('pp:del', d); gdDirty(); } },
   keys() { try { return Object.keys(localStorage).filter(k => k.startsWith('pp:')); } catch (e) { return []; } }
 };
-const cfg = Object.assign({ gap: 0, ci: true, trStart: 60, trTarget: 100, trStep: 5, trEvery: 3, lat: 0.3, nx: 0, vol: 30, muted: false }, store.get('pp:cfg', {}));
+const cfg = Object.assign({ gap: 0, ci: true, trStart: 60, trTarget: 100, trStep: 5, trEvery: 3, lat: 0.3, nx: 0, rs: 5, vol: 30, muted: false }, store.get('pp:cfg', {}));
 if (cfg.vol != null && cfg.vol <= 1) cfg.vol = Math.round(cfg.vol * 100); // extension stored 0..1
 const saveCfg = () => store.set('pp:cfg', cfg);
 
@@ -857,6 +857,7 @@ function drawSheet() {
     sh.innerHTML =
       '<section><h3>단계별 속도 올리기 <button type="button" id="trOn2" class="' + (tr.on ? 'on' : '') + '">' + (tr.on ? '켜짐' : '꺼짐') + '</button></h3>' +
       '<div class="setrow"><label>시작 <input type="number" id="trStart" min="25" max="200" value="' + cfg.trStart + '">%</label><label>목표 <input type="number" id="trTarget" min="25" max="200" value="' + cfg.trTarget + '">%</label><label>한 번에 <input type="number" id="trStep" min="1" max="25" value="' + cfg.trStep + '">%씩</label><label><input type="number" id="trEvery" min="1" max="20" value="' + cfg.trEvery + '">번 반복마다</label></div></section>' +
+      '<section><h3>속도 버튼 단위</h3><div class="setrow">' + seg('rsS', 'rs', [[1, '1%'], [2, '2%'], [5, '5%'], [10, '10%']]) + '<span class="hint">− / + 버튼과 ↑ ↓ 키를 한 번 누를 때 바뀌는 만큼</span></div></section>' +
       '<section><h3>늦게 누름 보정</h3><div class="setrow">' + seg('latS', 'lat', [[0, '없음'], [0.15, '0.15초'], [0.3, '0.3초'], [0.5, '0.5초']]) + '<span class="hint">재생 중에 A를 찍을 때 그만큼 앞으로 당겨요 (속도에 맞춰 조절)</span></div></section>' +
       '<section><h3>반복 사이</h3><div class="setrow"><span class="lb">쉬는 시간</span>' + seg('gapS', 'gap', [[0, '없음'], [1, '1초'], [2, '2초'], [4, '4초']]) + '<label><input type="checkbox" id="ci"' + (cfg.ci ? ' checked' : '') + '> 카운트 삑 소리</label></div>' +
       (st.list ? '<div class="setrow"><span class="lb">재생목록 다음 곡</span>' + seg('nxS', 'nx', [[0, '안 넘어감'], [3, '3번'], [5, '5번'], [10, '10번'], [20, '20번']]) + '<span class="hint">구간을 이만큼 반복하면</span></div>' : '') + '</section>' +
@@ -869,7 +870,7 @@ function drawSheet() {
       inp.onkeydown = e => e.stopPropagation();
       inp.onchange = () => { let x = parseInt(inp.value, 10); if (!isFinite(x)) x = cfg[id]; cfg[id] = clamp(x, lo, hi); inp.value = cfg[id]; saveCfg(); ui(); };
     }
-    $$('#sheet .seg button[data-k]').forEach(b => b.onclick = () => { cfg[b.dataset.k] = +b.dataset.v; saveCfg(); drawSheet(); });
+    $$('#sheet .seg button[data-k]').forEach(b => b.onclick = () => { cfg[b.dataset.k] = +b.dataset.v; saveCfg(); drawSheet(); ui(); });
     $('#ci').onchange = e => { cfg.ci = e.target.checked; saveCfg(); };
     $$('#sheet button[data-w]').forEach(b => b.onclick = () => {
       const w = b.dataset.w, d = parseFloat(b.dataset.d);
@@ -896,8 +897,8 @@ $('#play').onclick = togglePlay;
 $('#mk').onclick = mark;
 $('#clr').onclick = clearRange;
 $('#sv').onclick = () => { if (st.cur >= 0 && st.secs[st.cur]) showPanel('sec'); else addSection(); };
-$('#dn').onclick = () => setRate(st.rate - 5);
-$('#up').onclick = () => setRate(st.rate + 5);
+$('#dn').onclick = () => setRate(st.rate - (cfg.rs || 5));
+$('#up').onclick = () => setRate(st.rate + (cfg.rs || 5));
 $('#loop').onclick = toggleLoop;
 $('#trBtn').onclick = toggleTr;
 $('#secBtn').onclick = () => showPanel('sec');
@@ -913,7 +914,7 @@ window.addEventListener('keydown', e => {
   const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
   e.preventDefault();
   if (e.repeat && act !== 'up' && act !== 'down') return;
-  ({ back: () => goA(true), play: togglePlay, mark, save: () => addSection(), A: setA, B: setB, clear: clearRange, up: () => setRate(st.rate + 5), down: () => setRate(st.rate - 5) })[act]();
+  ({ back: () => goA(true), play: togglePlay, mark, save: () => addSection(), A: setA, B: setB, clear: clearRange, up: () => setRate(st.rate + (cfg.rs || 5)), down: () => setRate(st.rate - (cfg.rs || 5)) })[act]();
 }, true);
 // Clicking inside the YouTube frame sends keys there; take focus back shortly after so pedals keep working.
 window.addEventListener('blur', () => setTimeout(() => {
@@ -932,6 +933,7 @@ function ui() {
   const r = $('#rate'), real = ready ? Math.round(actualRate() * 100) : st.rate;
   r.innerHTML = st.rate + '%<small>' + (rateBad ? '실제 ' + real + '%' : '속도') + '</small>';
   r.classList.toggle('warn', rateBad);
+  const rs = cfg.rs || 5; if ($('#dn').textContent !== '−' + rs + '%') { $('#dn').textContent = '−' + rs + '%'; $('#up').textContent = '+' + rs + '%'; $('#dn').title = '속도 −' + rs + '% (↓ / −)'; $('#up').title = '속도 +' + rs + '% (↑ / +)'; }
   $('#loop').classList.toggle('on', loopActive());
   lab('#loop', loopActive() ? '반복 켜짐' : '반복');
   $('#trBtn').classList.toggle('on', tr.on);
