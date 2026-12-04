@@ -961,7 +961,10 @@ function info() {
 // One file (practice-pad.json) in the app's hidden Drive folder. Per song, the newer record wins.
 const GCID = '478114826087-iaf83tp2sg6c3hra9gljc0pacckh8oro.apps.googleusercontent.com'; // Google OAuth client ID (Web application, origin https://model15rocker-ctrl.github.io)
 const GD = 'https://www.googleapis.com/', FNAME = 'practice-pad.json';
-const sync = { tok: null, exp: 0, fileId: null, busy: false, again: false, t: null, asking: false, last: 0 };
+const sync = { tok: null, exp: 0, fileId: null, busy: false, again: false, t: null, asking: false, last: 0, noAuto: false };
+// Keep the hour-long Google token across reloads, so a refresh doesn't ask to sign in again.
+const tokSave = () => { try { if (sync.tok) localStorage.setItem('ppx:gdTok', JSON.stringify({ tok: sync.tok, exp: sync.exp })); else localStorage.removeItem('ppx:gdTok'); } catch (e) {} };
+try { const t = JSON.parse(localStorage.getItem('ppx:gdTok') || 'null'); if (t && t.exp > Date.now()) { sync.tok = t.tok; sync.exp = t.exp; } } catch (e) {}
 const syncOn = () => !!(store.get('pp:sync', null) || {}).on;
 function gdStatus(m, bad) { const e = $('#gdS'); if (e) { e.textContent = m; e.style.color = bad ? 'var(--red)' : ''; } const on = syncOn(); $('#gd').textContent = on ? (sync.tok ? '드라이브 연결됨 · 지금 맞추기' : '드라이브 다시 연결') : '구글 드라이브 연결'; $('#gd').classList.toggle('on', on && !!sync.tok); $('#gdOff').hidden = !on; }
 let gisP;
@@ -972,8 +975,8 @@ function gisLoad() {
 function gdTc() {
   if (!sync.tc) sync.tc = google.accounts.oauth2.initTokenClient({
     client_id: GCID, scope: 'https://www.googleapis.com/auth/drive.appdata',
-    callback: r => { sync.asking = false; if (r.error) { gdStatus('연결 실패: ' + r.error, true); return; } sync.tok = r.access_token; sync.exp = Date.now() + ((r.expires_in || 3600) - 120) * 1000; store.set('pp:sync', { on: true }); gdStatus('연결됨 · 맞추는 중…'); gdSync(); },
-    error_callback: e => { sync.asking = false; gdStatus(e && e.type === 'popup_closed' ? '연결 창이 닫혔어요. 다시 눌러 주세요' : '연결하지 못했어요 (팝업이 막혔으면 허용해 주세요)', true); }
+    callback: r => { sync.asking = false; if (r.error) { sync.noAuto = true; gdStatus('연결 실패: ' + r.error, true); return; } sync.tok = r.access_token; sync.exp = Date.now() + ((r.expires_in || 3600) - 120) * 1000; sync.noAuto = false; tokSave(); store.set('pp:sync', { on: true }); gdStatus('연결됨 · 맞추는 중…'); gdSync(); },
+    error_callback: e => { sync.asking = false; sync.noAuto = true; gdStatus(e && e.type === 'popup_closed' ? '연결 창이 닫혔어요. 다시 눌러 주세요' : '연결하지 못했어요 (팝업이 막혔으면 허용해 주세요)', true); }
   });
   return sync.tc;
 }
@@ -987,7 +990,7 @@ async function gdConnect(prompt) {
 async function gdFetch(url, opt = {}) {
   opt.headers = Object.assign({ Authorization: 'Bearer ' + sync.tok }, opt.headers || {});
   const r = await fetch(url, opt);
-  if (r.status === 401) { sync.tok = null; throw new Error('auth'); }
+  if (r.status === 401) { sync.tok = null; tokSave(); throw new Error('auth'); }
   if (!r.ok) throw new Error('드라이브 오류 ' + r.status);
   return r;
 }
@@ -1039,14 +1042,19 @@ async function gdSync() {
 }
 function gdDirty() { if (!syncOn()) return; clearTimeout(sync.t); sync.t = setTimeout(gdSync, 4000); }
 $('#gd').onclick = () => { if (sync.tok && Date.now() < sync.exp) { gdStatus('맞추는 중…'); gdSync(); } else gdConnect(syncOn() ? '' : 'consent'); };
-$('#gdOff').onclick = () => { try { if (sync.tok) google.accounts.oauth2.revoke(sync.tok, () => {}); } catch (e) {} sync.tok = null; sync.fileId = null; store.del('pp:sync'); gdStatus('연결을 끊었어요. 기록은 이 브라우저에 그대로 있어요'); };
+$('#gdOff').onclick = () => { try { if (sync.tok) google.accounts.oauth2.revoke(sync.tok, () => {}); } catch (e) {} sync.tok = null; tokSave(); sync.fileId = null; store.del('pp:sync'); gdStatus('연결을 끊었어요. 기록은 이 브라우저에 그대로 있어요'); };
 // Google tokens last an hour and need a tap to renew: renew on the first tap after that.
 // 'click' (not pointerdown) so phones count it as a real tap and don't block the Google window.
 document.addEventListener('click', e => {
-  if (!GCID || !syncOn() || sync.asking || (sync.tok && Date.now() < sync.exp) || e.target.closest('#gd,#gdOff') || !gisReady()) return;
+  if (!GCID || !syncOn() || sync.asking || sync.noAuto || (sync.tok && Date.now() < sync.exp) || e.target.closest('#gd,#gdOff') || !gisReady()) return;
+  // At most once an hour by itself; if the window was closed or failed, wait for the 설정 → 드라이브 button.
+  let last = 0; try { last = +localStorage.getItem('ppx:gdTry') || 0; } catch (err) {}
+  if (Date.now() - last < 3600e3) return;
+  try { localStorage.setItem('ppx:gdTry', String(Date.now())); } catch (err) {}
   gdConnect('');
 }, true);
 if (GCID) setTimeout(() => gisLoad().then(gdTc).catch(() => {}), 1500);
+if (sync.tok && syncOn()) setTimeout(gdSync, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sync.tok && Date.now() - sync.last > 30000) gdSync(); });
 setInterval(() => { if (sync.tok && !document.hidden && Date.now() - sync.last > 120000) gdSync(); }, 30000);
 gdStatus(syncOn() ? '화면을 한 번 누르면 드라이브에 연결해요' : '연결하면 PC와 폰의 기록이 자동으로 맞춰져요');
