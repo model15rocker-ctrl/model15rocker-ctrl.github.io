@@ -532,7 +532,12 @@ function save() {
   const has = st.secs.length || (st.A != null && st.B != null);
   if (st.cur >= 0 && st.secs[st.cur]) Object.assign(st.secs[st.cur], { A: st.A, B: st.B, r: st.rate });
   if (!has && !store.get('pp:v:' + st.id, null)) return; // nothing worth keeping yet
-  store.set('pp:v:' + st.id, { A: st.A, B: st.B, rate: st.rate, loopOn: st.loopOn, secs: st.secs, cur: st.cur, title: st.title, u: Date.now() });
+  // Only a real change (A·B, speed, sections) gets a new time stamp. Just opening a song must not,
+  // or this device's old copy would look newer and overwrite what the other device changed.
+  const old = store.get('pp:v:' + st.id, null), key = o => JSON.stringify([o.A, o.B, o.rate, o.secs, o.cur]);
+  const rec = { A: st.A, B: st.B, rate: st.rate, loopOn: st.loopOn, secs: st.secs, cur: st.cur, title: st.title, u: Date.now() };
+  if (old && key(old) === key(rec)) { if (old.title === rec.title && old.loopOn === rec.loopOn) return; rec.u = old.u || 0; }
+  store.set('pp:v:' + st.id, rec);
 }
 
 function loadAPI() {
@@ -1038,7 +1043,11 @@ async function gdSync() {
     sync.last = Date.now();
     const d = new Date(), z = x => String(x).padStart(2, '0');
     gdStatus('✓ 드라이브와 맞춤 ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ' (곡 ' + Object.keys(out).length + '개)');
-    if (localChanged) { if (!$('#lib').hidden) drawLib(); else if (st.id && !playing()) { loadState(st.id); ui(); } }
+    if (localChanged) {
+      if (!$('#lib').hidden) drawLib();
+      // The open song changed on the other device: take it now (even while playing), so a later save here doesn't undo it.
+      else if (st.id && out['pp:v:' + st.id] && out['pp:v:' + st.id] !== lData['pp:v:' + st.id]) { const lp = st.loops; loadState(st.id); st.loops = lp; applyRate(); ui(); toast('다른 기기에서 바꾼 내용을 가져왔어요'); }
+    }
   } catch (e) {
     gdStatus(e.message === 'auth' ? '화면을 한 번 누르면 드라이브에 다시 연결해요' : '드라이브와 맞추지 못했어요: ' + e.message, true);
   } finally {
