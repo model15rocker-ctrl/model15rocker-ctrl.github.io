@@ -1000,13 +1000,18 @@ async function gdSync() {
   if (sync.busy) { sync.again = true; return; }
   sync.busy = true; clearTimeout(sync.t);
   try {
-    let remote = { data: {}, del: {} };
-    if (!sync.fileId) {
-      const j = await (await gdFetch(GD + 'drive/v3/files?spaces=appDataFolder&fields=files(id,name)&q=' + encodeURIComponent("name='" + FNAME + "'"))).json();
-      if (j.files && j.files[0]) sync.fileId = j.files[0].id;
+    // Look up the Drive file every time and read every copy: if two devices each made one, merge them into the oldest.
+    let remote = { data: {}, del: {} }, extra = [];
+    const j = await (await gdFetch(GD + 'drive/v3/files?spaces=appDataFolder&orderBy=createdTime&pageSize=20&fields=files(id)&q=' + encodeURIComponent("name='" + FNAME + "'"))).json();
+    const files = (j.files || []).map(f => f.id);
+    sync.fileId = files[0] || null; extra = files.slice(1);
+    for (const fid of files) {
+      let x; try { x = await (await gdFetch(GD + 'drive/v3/files/' + fid + '?alt=media')).json(); } catch (e) { if (e.message === 'auth') throw e; continue; }
+      if (!x || typeof x !== 'object') continue;
+      for (const [k, v] of Object.entries(x.data || {})) if (v && typeof v === 'object' && (!remote.data[k] || (v.u || 0) > (remote.data[k].u || 0))) remote.data[k] = v;
+      for (const [id, t] of Object.entries(x.del || {})) remote.del[id] = Math.max(remote.del[id] || 0, t);
     }
-    if (sync.fileId) { try { remote = await (await gdFetch(GD + 'drive/v3/files/' + sync.fileId + '?alt=media')).json(); } catch (e) { if (e.message === 'auth') throw e; } }
-    const rData = (remote && remote.data) || {}, del = Object.assign({}, (remote && remote.del) || {});
+    const rData = remote.data, del = Object.assign({}, remote.del);
     for (const [id, t] of Object.entries(store.get('pp:del', {}))) del[id] = Math.max(del[id] || 0, t);
     const lData = localData(), out = {}, ids = new Set([...Object.keys(lData), ...Object.keys(rData)].filter(k => k.startsWith('pp:v:')).map(k => k.slice(5)));
     let localChanged = false;
@@ -1020,7 +1025,7 @@ async function gdSync() {
     }
     try { localStorage.setItem('pp:del', JSON.stringify(del)); } catch (e) {}
     const body = JSON.stringify({ app: 'practice-pad', ver: 1, at: new Date().toISOString(), data: out, del });
-    if (JSON.stringify(rData) !== JSON.stringify(out) || JSON.stringify((remote && remote.del) || {}) !== JSON.stringify(del)) {
+    if (extra.length || JSON.stringify(rData) !== JSON.stringify(out) || JSON.stringify((remote && remote.del) || {}) !== JSON.stringify(del)) {
       if (sync.fileId) await gdFetch(GD + 'upload/drive/v3/files/' + sync.fileId + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
       else {
         const b = 'pp' + Math.random().toString(36).slice(2), meta = JSON.stringify({ name: FNAME, parents: ['appDataFolder'], mimeType: 'application/json' });
@@ -1028,6 +1033,7 @@ async function gdSync() {
         const j = await (await gdFetch(GD + 'upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: mp })).json();
         sync.fileId = j.id;
       }
+      for (const fid of extra) { try { await gdFetch(GD + 'drive/v3/files/' + fid, { method: 'DELETE' }); } catch (e) {} }
     }
     sync.last = Date.now();
     const d = new Date(), z = x => String(x).padStart(2, '0');
