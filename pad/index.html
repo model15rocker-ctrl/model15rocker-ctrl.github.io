@@ -299,7 +299,8 @@ function drawLib() {
 }
 function openSong(id, i) {
   const s = store.get('pp:v:' + id, null);
-  if (s && i >= 0 && s.secs && s.secs[i]) { const x = s.secs[i]; s.cur = i; s.A = x.A; s.B = x.B; s.rate = x.r || 100; s.loopOn = true; store.set('pp:v:' + id, s); }
+  if (s && i >= 0 && s.secs && s.secs[i]) { const x = s.secs[i]; s.cur = i; s.A = x.A; s.B = x.B; s.rate = x.r || 100; }
+  if (s) { s.loopOn = true; store.set('pp:v:' + id, s); } // opening from the list always repeats the section
   go(id, null);
 }
 let libMsgT;
