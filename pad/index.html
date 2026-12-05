@@ -605,6 +605,7 @@ function importBackup(j) {
 let P = null, ready = false, apiP = null;
 const st = { id: null, list: null, A: null, B: null, rate: 100, loopOn: true, secs: [], cur: -1, title: '', u: 0, loops: 0 };
 const tr = { on: false, done: 0 };
+let errTry = 0, errTryId = null;
 let markStage = 0, panel = '', lastLoop = 0, inGap = false, gapTimers = [], drag = null, plOpen = null, errCode = 0;
 let pState = -1, dur0 = 0, rateWant = 0, rateTry = 0, rateBad = false, lastVol = null, pendingSeek = null;
 // Time estimate: the iframe reports currentTime only a few times a second, so extrapolate between reports.
@@ -692,7 +693,7 @@ async function openPractice(v, list) {
   const pv = { playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, origin: location.origin, iv_load_policy: 3, fs: 1 };
   if (st.list) { pv.listType = 'playlist'; pv.list = st.list; }
   P = new YT.Player('player', {
-    width: '100%', height: '100%', host: 'https://www.youtube.com',
+    width: '100%', height: '100%', host: errTry % 2 ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com',
     videoId: v || undefined, playerVars: pv,
     events: {
       onReady() {
@@ -704,17 +705,23 @@ async function openPractice(v, list) {
         pState = e.data;
         if (pState === 1 || pState === 2 || pState === 5) { checkVideo(); applyRate(); }
         if (pState === 0 && loopActive()) loopEnd();
-        if (pState === 1 && errCode) { errCode = 0; $('#err').hidden = true; }
+        if (pState === 1) { errTry = 0; if (errCode) { errCode = 0; $('#err').hidden = true; } }
         ui();
       },
-      onError(e) { showErr(e.data); }
+      onError(e) {
+        // YouTube sometimes says "blocked" by mistake for a moment: build the player again (twice) before telling.
+        const blocked = e.data === 101 || e.data === 150 || e.data === 152 || e.data === 153;
+        if (errTryId !== st.id) { errTryId = st.id; errTry = 0; }
+        if (blocked && errTry < 2 && st.id) { errTry++; toast('영상을 다시 불러오는 중… (' + errTry + '/2)'); const v = st.id, l = st.list; setTimeout(() => { if (st.id === v) { closePlayer(); openPractice(v, l); } }, 1200); return; }
+        showErr(e.data);
+      }
     }
   });
 }
 function showErr(code) {
   errCode = code || -1;
   const id = st.id || (P && ready && P.getVideoData && P.getVideoData().video_id) || '';
-  const blocked = code === 101 || code === 150 || code === 153;
+  const blocked = code === 101 || code === 150 || code === 152 || code === 153;
   $('#errT').textContent = code === -1 ? '유튜브에 연결할 수 없어요' : blocked ? '이 영상은 제작자가 다른 사이트에서 재생을 막아 두었어요' : code === 100 ? '영상을 찾을 수 없어요 (삭제되었거나 비공개)' : '영상을 재생할 수 없어요';
   $('#errD').textContent = code === -1 ? '인터넷 연결을 확인하고 새로고침해 보세요.'
     : blocked ? '유튜브 정책 때문에 유튜브 사이트 밖에서는 열 수 없어요. 유튜브에서 열면 볼 수 있고, 크롬 확장 프로그램을 켜 두었다면 거기서 연습 화면을 쓸 수 있어요.'
@@ -724,6 +731,7 @@ function showErr(code) {
   $('#err').hidden = false;
 }
 $('#errHome').onclick = () => go();
+{ const b = el('button', '', '다시 시도'); b.type = 'button'; b.onclick = () => { errTry = 0; const v = st.id, l = st.list; $('#err').hidden = true; closePlayer(); openPractice(v, l); }; $('#errHome').before(b); }
 $('#errNext').onclick = () => { $('#err').hidden = true; errCode = 0; try { P.nextVideo(); } catch (e) {} };
 
 // The playlist may move to another video (YouTube's own next button, end of video): follow it.
