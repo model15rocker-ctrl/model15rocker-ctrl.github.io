@@ -207,7 +207,34 @@ kbd{background:var(--panel3);border:1px solid var(--line2);border-bottom-width:2
 .setrow .lb{min-width:0;width:100%}
 .seg button{padding:8px 10px}
 }
-@media(max-width:700px) and (orientation:landscape){#stage{flex:1;height:auto}#ctl{flex:none;max-height:55vh}}
+/* ---------- phone on its side: video left, controls in a column on the right ---------- */
+@media(orientation:landscape) and (max-height:500px){
+#pr{flex-direction:row}
+#stage{flex:1;height:auto;min-width:0}
+#ctl{flex:none;width:min(320px,44vw);height:100%;max-height:none;overflow:auto;border-top:0;border-left:1px solid var(--line);padding:8px calc(10px + env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) 10px;gap:7px}
+.bhead{font-size:11px}
+#full{height:20px}
+#zoom{height:44px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#home{order:0;grid-column:span 1;height:34px;padding:0 6px;justify-self:stretch}
+#home .lb{display:none}
+#info{order:0;grid-column:span 3;font-size:11px;gap:0 8px;margin:0;align-content:center}
+.sp{display:none}
+.grp.tr{order:1;grid-column:1/-1;justify-content:space-between;padding:3px}
+.grp.tr .ib{flex:1;flex-direction:column;height:52px;gap:3px;font-size:10.5px;padding:0 2px;min-width:0}
+#mk{min-width:0}
+#play{flex:none!important;width:50px;height:50px;margin:0 2px}
+#play .ic{width:20px;height:20px}
+.grp.spd{order:2;grid-column:1/-1;justify-content:space-between;padding:2px}
+.spd .ib{flex:1;height:46px;font-size:15px;min-width:0}
+#rate{font-size:22px;min-width:78px}
+.grp.tog{order:3;grid-column:span 2}
+.grp.more{order:4;grid-column:span 2}
+.tog .ib,.more .ib{flex:1;flex-direction:column;height:50px;font-size:10.5px;gap:3px;padding:0 2px;min-width:0}
+.tog .lb,.more .lb,#back .lb,#clr .lb{display:inline}
+.ib .ic{width:18px;height:18px}
+#sheet{position:fixed;top:0;bottom:0;right:0;left:auto;width:min(380px,62vw);max-height:none;border-radius:18px 0 0 18px;padding:14px calc(14px + env(safe-area-inset-right,0px)) 14px 16px;overflow:auto}
+}
 </style>
 </head>
 <body>
