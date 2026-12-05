@@ -170,6 +170,7 @@ a{color:var(--acc)}
 .sec .tm{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sec input{flex:1}
 .sec button{padding:7px 10px}
+#newVer{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--acc);color:var(--accInk);border:0;border-radius:99px;padding:11px 20px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 #toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:rgba(21,23,28,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--line2);padding:10px 18px;border-radius:99px;z-index:50;pointer-events:none;transition:opacity .25s;max-width:calc(100vw - 32px);text-align:center;font-weight:600;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #gapN{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(70px,14vw,140px);font-weight:800;color:var(--acc);text-shadow:0 0 40px rgba(0,0,0,.9);pointer-events:none;z-index:5}
 kbd{background:var(--panel3);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-size:12px;font-family:inherit}
@@ -354,6 +355,7 @@ kbd{background:var(--panel3);border:1px solid var(--line2);border-bottom-width:2
  </div>
 </div>
 <div id="toast" style="opacity:0"></div>
+<button id="newVer" type="button" hidden>새 버전이 있어요 · 눌러서 새로고침</button>
 
 <script>
 {
@@ -731,6 +733,18 @@ function showErr(code) {
   $('#err').hidden = false;
 }
 $('#errHome').onclick = () => go();
+// ---------- new version check: the browser may keep an old copy of this page for a while ----------
+const BUILD = '2026-12-05c';
+async function verCheck() {
+  try {
+    const t = await (await fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/const BUILD = '([^']+)'/);
+    if (m && m[1] !== BUILD) $('#newVer').hidden = false;
+  } catch (e) {}
+}
+$('#newVer').onclick = () => { try { flushAll(); save(); } catch (e) {} location.reload(); };
+setTimeout(verCheck, 3000); setInterval(() => { if (!document.hidden) verCheck(); }, 300000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verCheck(); });
 { const b = el('button', '', '다시 시도'); b.type = 'button'; b.onclick = () => { errTry = 0; const v = st.id, l = st.list; $('#err').hidden = true; closePlayer(); openPractice(v, l); }; $('#errHome').before(b); }
 $('#errNext').onclick = () => { $('#err').hidden = true; errCode = 0; try { P.nextVideo(); } catch (e) {} };
 
