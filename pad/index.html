@@ -331,10 +331,39 @@ const thumb = id => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
 // ---------- storage (localStorage, same keys as the extension so backups move both ways) ----------
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (k.startsWith('pp:v:')) gdDirty(); },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (k.startsWith('pp:v:') || k.startsWith('pp:c:')) gdDirty(); },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} if (k.startsWith('pp:v:')) { const d = store.get('pp:del', {}); d[k.slice(5)] = Date.now(); store.set('pp:del', d); gdDirty(); } },
   keys() { try { return Object.keys(localStorage).filter(k => k.startsWith('pp:')); } catch (e) { return []; } }
 };
+// ---------- practice counts: one A·B loop = 1 time ----------
+// pp:c:<song> = { <device>: { t: total, d: { 'YYYY-MM-DD': times } } }. Each device only writes its own part,
+// so PC and phone counts add up instead of overwriting each other.
+const DEV = (() => { let d; try { d = localStorage.getItem('ppx:dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('ppx:dev', d); } } catch (e) { d = 'x'; } return d; })();
+const today = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
+const sess = {}; // this page only: song -> times
+function cntOf(id) {
+  const c = store.get('pp:c:' + id, {}), t = today(); let tot = 0, day = 0;
+  for (const v of Object.values(c)) if (v && typeof v === 'object') { tot += v.t || 0; day += (v.d && v.d[t]) || 0; }
+  return { tot, day, now: sess[id] || 0 };
+}
+function countLoop(id) {
+  if (!id) return;
+  sess[id] = (sess[id] || 0) + 1;
+  const c = store.get('pp:c:' + id, {}), me = c[DEV] = c[DEV] || { t: 0, d: {} }, t = today();
+  me.t = (me.t || 0) + 1; me.d = me.d || {}; me.d[t] = (me.d[t] || 0) + 1;
+  const keys = Object.keys(me.d).sort(); while (keys.length > 60) delete me.d[keys.shift()]; // keep 60 days
+  store.set('pp:c:' + id, c);
+}
+function mergeCnt(a, b) { // same device: the bigger number wins (it only ever grows)
+  const o = JSON.parse(JSON.stringify(a || {}));
+  for (const [dev, v] of Object.entries(b || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const m = o[dev] = o[dev] || { t: 0, d: {} }; m.d = m.d || {};
+    m.t = Math.max(m.t || 0, v.t || 0);
+    for (const [day, n] of Object.entries(v.d || {})) m.d[day] = Math.max(m.d[day] || 0, n || 0);
+  }
+  return o;
+}
 const cfg = Object.assign({ gap: 0, ci: true, trStart: 60, trTarget: 100, trStep: 5, trEvery: 3, lat: 0.3, nx: 0, rs: 5, vol: 30, muted: false }, store.get('pp:cfg', {}));
 if (cfg.vol != null && cfg.vol <= 1) cfg.vol = Math.round(cfg.vol * 100); // extension stored 0..1
 const saveCfg = () => store.set('pp:cfg', cfg);
@@ -416,7 +445,7 @@ function drawLib() {
     th.onclick = () => openSong(x.id, -2);
     const bd = el('div', 'bd');
     const tt = el('div', 'tt', x.t); tt.onclick = () => openSong(x.id, -2);
-    const mt = el('div', 'mt', (x.secs.length ? '구간 ' + x.secs.length + '개' : '저장한 구간 없음') + (x.u ? ' · ' + ago(x.u) + ' 연습' : ''));
+    const mt = el('div', 'mt', (x.secs.length ? '구간 ' + x.secs.length + '개' : '저장한 구간 없음') + (x.u ? ' · ' + ago(x.u) + ' 연습' : '') + (() => { const c = cntOf(x.id); return c.tot ? ' · 오늘 ' + c.day + '회 · 누적 ' + c.tot + '회' : ''; })());
     const ch = el('div', 'chips');
     x.secs.forEach((s, i) => { const b = el('button', 'chip', s.n); b.type = 'button'; b.append(el('span', '', fmt(s.A, 0) + '–' + fmt(s.B, 0) + ' · ' + (s.r || 100) + '%')); b.onclick = () => openSong(x.id, i); ch.appendChild(b); });
     if (x.hasLast && x.s.cur < 0) { const b = el('button', 'chip last', '마지막 구간'); b.type = 'button'; b.append(el('span', '', fmt(x.s.A, 0) + '–' + fmt(x.s.B, 0) + ' · ' + (x.s.rate || 100) + '%')); b.onclick = () => openSong(x.id, -2); ch.appendChild(b); }
@@ -667,7 +696,7 @@ function togglePlay() {
   } else pause();
 }
 function loopEnd() {
-  lastLoop = performance.now(); st.loops++;
+  lastLoop = performance.now(); st.loops++; countLoop(st.id);
   if (cfg.nx > 0 && st.list && st.loops >= cfg.nx) { try { P.nextVideo(); toast('재생목록 다음 곡'); return; } catch (e) {} }
   if (tr.on && ++tr.done >= cfg.trEvery) {
     tr.done = 0;
@@ -957,7 +986,7 @@ function ui() {
 function info() {
   if ($('#pr').hidden) return;
   let s = '';
-  if (loopActive()) s += st.loops + '회 반복';
+  if (st.id) { const c = cntOf(st.id); s += '지금 ' + c.now + '회 · 오늘 ' + c.day + ' · 누적 ' + c.tot; }
   if (tr.on) s += (s ? ' · ' : '') + '다음 속도까지 ' + Math.max(0, cfg.trEvery - tr.done) + '번';
   $('#info').textContent = s;
 }
@@ -1006,7 +1035,7 @@ async function gdSync() {
   sync.busy = true; clearTimeout(sync.t);
   try {
     // Look up the Drive file every time and read every copy: if two devices each made one, merge them into the oldest.
-    let remote = { data: {}, del: {} }, extra = [];
+    let remote = { data: {}, del: {}, cnt: {} }, extra = [];
     const j = await (await gdFetch(GD + 'drive/v3/files?spaces=appDataFolder&orderBy=createdTime&pageSize=20&fields=files(id)&q=' + encodeURIComponent("name='" + FNAME + "'"))).json();
     const files = (j.files || []).map(f => f.id);
     sync.fileId = files[0] || null; extra = files.slice(1);
@@ -1015,6 +1044,7 @@ async function gdSync() {
       if (!x || typeof x !== 'object') continue;
       for (const [k, v] of Object.entries(x.data || {})) if (v && typeof v === 'object' && (!remote.data[k] || (v.u || 0) > (remote.data[k].u || 0))) remote.data[k] = v;
       for (const [id, t] of Object.entries(x.del || {})) remote.del[id] = Math.max(remote.del[id] || 0, t);
+      for (const [k, v] of Object.entries(x.cnt || {})) remote.cnt[k] = mergeCnt(remote.cnt[k], v);
     }
     const rData = remote.data, del = Object.assign({}, remote.del);
     for (const [id, t] of Object.entries(store.get('pp:del', {}))) del[id] = Math.max(del[id] || 0, t);
@@ -1029,8 +1059,18 @@ async function gdSync() {
       if (pick !== l) { try { localStorage.setItem(k, JSON.stringify(pick)); } catch (e) {} localChanged = true; }
     }
     try { localStorage.setItem('pp:del', JSON.stringify(del)); } catch (e) {}
-    const body = JSON.stringify({ app: 'practice-pad', ver: 1, at: new Date().toISOString(), data: out, del });
-    if (extra.length || JSON.stringify(rData) !== JSON.stringify(out) || JSON.stringify((remote && remote.del) || {}) !== JSON.stringify(del)) {
+    const cnt = {};
+    for (const k of store.keys()) if (k.startsWith('pp:c:')) cnt[k] = store.get(k, {});
+    for (const [k, v] of Object.entries(remote.cnt)) {
+      const m = mergeCnt(cnt[k], v);
+      if (JSON.stringify(m) !== JSON.stringify(cnt[k] || {})) { try { localStorage.setItem(k, JSON.stringify(m)); } catch (e) {} localChanged = true; }
+      cnt[k] = m;
+    }
+    for (const k of Object.keys(cnt)) if (del[k.slice(5)] && !out['pp:v:' + k.slice(5)]) delete cnt[k];
+    const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
+    const cntChanged = canon(cnt) !== canon(remote.cnt);
+    const body = JSON.stringify({ app: 'practice-pad', ver: 1, at: new Date().toISOString(), data: out, del, cnt });
+    if (extra.length || cntChanged || JSON.stringify(rData) !== JSON.stringify(out) || JSON.stringify((remote && remote.del) || {}) !== JSON.stringify(del)) {
       if (sync.fileId) await gdFetch(GD + 'upload/drive/v3/files/' + sync.fileId + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
       else {
         const b = 'pp' + Math.random().toString(36).slice(2), meta = JSON.stringify({ name: FNAME, parents: ['appDataFolder'], mimeType: 'application/json' });
