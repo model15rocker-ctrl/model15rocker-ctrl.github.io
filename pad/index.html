@@ -142,6 +142,7 @@ a{color:var(--acc)}
 #rate.warn{color:var(--red)}
 .sp{flex:1}
 #info{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 14px;flex:1 1 100%;order:99;margin-top:-2px}
+@media(hover:hover) and (pointer:fine){#rot{display:none}}
 #info span{white-space:nowrap}#info b{color:var(--ink);font-weight:600}
 @media(max-width:1240px) and (min-width:701px){.tog .lb,.more .lb,#home .lb,#back .lb,#clr .lb{display:none}}
 #sheet{position:absolute;right:max(1.4vw,12px);bottom:calc(100% + 10px);width:min(720px,calc(100% - 24px));max-height:calc(100vh - 230px);overflow:auto;background:rgba(21,23,28,.97);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line2);border-radius:18px;padding:18px 20px;z-index:30;box-shadow:0 24px 60px rgba(0,0,0,.6)}
@@ -257,6 +258,7 @@ kbd{background:var(--panel3);border:1px solid var(--line2);border-bottom-width:2
 <symbol id="i-step" viewBox="0 0 24 24"><path d="M3.5 19.5h4.5V15h4.5v-4.5H17V6h3.5"/></symbol>
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1.1" fill="currentColor"/><circle cx="4.5" cy="12" r="1.1" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.1" fill="currentColor"/></symbol>
 <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M3.5 6h12M3.5 11.5h12M3.5 17h7"/><path d="M15.5 14.5v6.5l5-3.25z" fill="currentColor"/></symbol>
+<symbol id="i-rot" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="10" rx="2"/><path d="M20 10a6 6 0 0 0-5-5.9M15 2.5l1.8 1.6L15 5.8"/></symbol>
 <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h4l10.5-10.5-4-4L4.5 15.5z"/><path d="m13.5 6.5 4 4"/></symbol>
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l.9 12.5h9.2L17.5 7M9 7V4.5h6V7"/></symbol>
@@ -345,6 +347,7 @@ kbd{background:var(--panel3);border:1px solid var(--line2);border-bottom-width:2
    <div class="grp more">
     <button id="secBtn" class="ib" type="button" title="이 곡의 저장한 구간"><svg class="ic"><use href="#i-list"/></svg><span class="lb">구간</span></button>
     <button id="plBtn" class="ib" type="button" title="재생목록" hidden><svg class="ic"><use href="#i-playlist"/></svg><span class="lb">재생목록</span></button>
+    <button id="rot" class="ib" type="button" title="가로 화면으로"><svg class="ic"><use href="#i-rot"/></svg><span class="lb">가로</span></button>
     <button id="gear" class="ib" type="button" title="설정"><svg class="ic"><use href="#i-gear"/></svg><span class="lb">설정</span></button>
    </div>
   </div>
@@ -1033,6 +1036,24 @@ $('#trBtn').onclick = toggleTr;
 $('#secBtn').onclick = () => showPanel('sec');
 $('#info').onclick = () => showPanel('sec'); // tap the counts to see them per speed
 $('#gear').onclick = () => showPanel('set');
+// 가로 button (phones): full screen + turn sideways, even with auto-rotate off. Press again to go back.
+const isSide = () => !!document.fullscreenElement;
+function rotUi() { const b = $('#rot'); if (!b) return; b.classList.toggle('on', isSide()); b.querySelector('.lb').textContent = isSide() ? '세로' : '가로'; b.title = isSide() ? '세로 화면으로' : '가로 화면으로'; }
+$('#rot').onclick = async () => {
+  try {
+    if (isSide()) { try { screen.orientation.unlock(); } catch (e) {} await document.exitFullscreen(); }
+    else {
+      if (!document.documentElement.requestFullscreen) throw new Error('nofs');
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await screen.orientation.lock('landscape');
+    }
+  } catch (e) {
+    if (isSide() && !(screen.orientation && /landscape/.test(screen.orientation.type))) { try { await document.exitFullscreen(); } catch (x) {} }
+    toast('이 브라우저는 화면을 돌려 줄 수 없어요. 폰의 자동 회전을 켜고 눕혀 주세요');
+  }
+  rotUi();
+};
+document.addEventListener('fullscreenchange', rotUi);
 document.addEventListener('pointerdown', e => { if (panel && !$('#sheet').contains(e.target) && !e.target.closest('#gear,#secBtn,#sv,#info')) { panel = ''; drawSheet(); } });
 
 // ---------- keyboard / pedal ----------
