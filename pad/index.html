@@ -625,6 +625,20 @@ function loadState(id) {
   markStage = 0; tr.done = 0;
   if (tr.on && st.cur < 0) st.rate = cfg.trStart;
 }
+const RG = { ab: o => [o.A ?? null, o.B ?? null], rate: o => o.rate, secs: o => o.secs || [], cur: o => o.cur ?? -1 };
+const RF = { ab: ['A', 'B', 'loopOn'], rate: ['rate'], secs: ['secs'], cur: ['cur'] };
+function mergeRec(l, r) { // part by part, the newer one wins
+  const o = Object.assign({}, (l.u || 0) >= (r.u || 0) ? l : r), lu = l.ut || {}, ru = r.ut || {}; o.ut = {};
+  for (const g of Object.keys(RG)) {
+    const tl = lu[g] ?? l.u ?? 0, tr = ru[g] ?? r.u ?? 0, src = tl >= tr ? l : r;
+    for (const f of RF[g]) o[f] = src[f];
+    o.ut[g] = Math.max(tl, tr);
+  }
+  if (!Array.isArray(o.secs)) o.secs = [];
+  if (!(o.cur < o.secs.length)) o.cur = -1;
+  o.u = Math.max(l.u || 0, r.u || 0);
+  return o;
+}
 function save() {
   if (!st.id) return;
   const has = st.secs.length || (st.A != null && st.B != null);
@@ -632,9 +646,17 @@ function save() {
   if (!has && !store.get('pp:v:' + st.id, null)) return; // nothing worth keeping yet
   // Only a real change (A·B, speed, sections) gets a new time stamp. Just opening a song must not,
   // or this device's old copy would look newer and overwrite what the other device changed.
-  const old = store.get('pp:v:' + st.id, null), key = o => JSON.stringify([o.A, o.B, o.rate, o.secs, o.cur]);
-  const rec = { A: st.A, B: st.B, rate: st.rate, loopOn: st.loopOn, secs: st.secs, cur: st.cur, title: st.title, u: Date.now() };
-  if (old && key(old) === key(rec)) { if (old.title === rec.title && old.loopOn === rec.loopOn) return; rec.u = old.u || 0; }
+  // Each part (A·B, speed, sections, chosen section) keeps its own time, so a speed change on one device
+  // can't bring back old A·B from that device over what the other device set.
+  const old = store.get('pp:v:' + st.id, null), now = Date.now();
+  const rec = { A: st.A, B: st.B, rate: st.rate, loopOn: st.loopOn, secs: st.secs, cur: st.cur, title: st.title, u: now };
+  const ut = Object.assign({}, old && old.ut); let changed = !old;
+  for (const [g, f] of Object.entries(RG)) {
+    if (!old || JSON.stringify(f(old)) !== JSON.stringify(f(rec))) { ut[g] = now; changed = true; }
+    else if (!(g in ut)) ut[g] = old.u || 0;
+  }
+  rec.ut = ut;
+  if (!changed) { if (old.title === rec.title && old.loopOn === rec.loopOn) return; rec.u = old.u || 0; }
   store.set('pp:v:' + st.id, rec);
 }
 
@@ -1123,7 +1145,8 @@ async function gdSync() {
     let localChanged = false;
     for (const id of ids) {
       const k = 'pp:v:' + id, l = lData[k], r = rData[k];
-      let pick = !l ? r : !r ? l : ((l.u || 0) >= (r.u || 0) ? l : r);
+      let pick = !l ? r : !r ? l : mergeRec(l, r);
+      if (l && pick !== l) { const cj = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v); if (cj(pick) === cj(l)) pick = l; }
       if (!pick || typeof pick !== 'object') continue;
       if (del[id] && del[id] >= (pick.u || 0)) { if (l) { try { localStorage.removeItem(k); } catch (e) {} localChanged = true; } continue; }
       out[k] = pick;
@@ -1182,7 +1205,7 @@ document.addEventListener('click', e => {
 if (GCID) setTimeout(() => gisLoad().then(gdTc).catch(() => {}), 1500);
 if (sync.tok && syncOn()) setTimeout(gdSync, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sync.tok && Date.now() - sync.last > 30000) gdSync(); });
-setInterval(() => { if (sync.tok && !document.hidden && Date.now() - sync.last > 120000) gdSync(); }, 30000);
+setInterval(() => { if (sync.tok && !document.hidden && Date.now() - sync.last > 45000) gdSync(); }, 15000);
 gdStatus(syncOn() ? '화면을 한 번 누르면 드라이브에 연결해요' : '연결하면 PC와 폰의 기록이 자동으로 맞춰져요');
 
 // ---------- main loop ----------
