@@ -434,6 +434,8 @@ function mergeCnt(a, b) { // same device: the bigger number wins (it only ever g
   return o;
 }
 const cfg = Object.assign({ gap: 0, ci: true, trStart: 60, trTarget: 100, trStep: 5, trEvery: 3, lat: 0.3, nx: 0, rs: 5, vol: 30, muted: false }, store.get('pp:cfg', {}));
+if (cfg.rs !== 5 && cfg.rs !== 10) cfg.rs = 5;
+cfg.trStep = Math.max(5, Math.round((cfg.trStep || 5) / 5) * 5); cfg.trStart = snap5(cfg.trStart); cfg.trTarget = snap5(cfg.trTarget);
 if (cfg.vol != null && cfg.vol <= 1) cfg.vol = Math.round(cfg.vol * 100); // extension stored 0..1
 const saveCfg = () => store.set('pp:cfg', cfg);
 
@@ -620,7 +622,7 @@ const playing = () => pState === 1 || pState === 3;
 
 function loadState(id) {
   const s = store.get('pp:v:' + id, {});
-  Object.assign(st, { id, A: s.A ?? null, B: s.B ?? null, rate: clamp(s.rate || 100, 25, 200), loopOn: s.loopOn !== false, secs: Array.isArray(s.secs) ? s.secs : [], cur: Number.isInteger(s.cur) ? s.cur : -1, title: s.title || '', u: s.u || 0, loops: 0 });
+  Object.assign(st, { id, A: s.A ?? null, B: s.B ?? null, rate: snap5(s.rate || 100), loopOn: s.loopOn !== false, secs: Array.isArray(s.secs) ? s.secs : [], cur: Number.isInteger(s.cur) ? s.cur : -1, title: s.title || '', u: s.u || 0, loops: 0 });
   if (st.cur >= st.secs.length) st.cur = -1;
   markStage = 0; tr.done = 0;
   if (tr.on && st.cur < 0) st.rate = cfg.trStart;
@@ -743,8 +745,10 @@ function applyRate() {
     if (Math.abs(P.getPlaybackRate() - want) > 0.001) { P.setPlaybackRate(want); rateWant = want; rateTry = performance.now(); }
   } catch (e) {}
 }
+// YouTube's player here only takes 5% steps (57.5% → 55%), so every speed is kept on a 5% step.
+function snap5(p) { return clamp(Math.round((+p || 100) / 5) * 5, 25, 200); }
 function setRate(p, quiet) {
-  st.rate = clamp(Math.round(p * 10) / 10, 25, 200); rateBad = false; applyRate(); save(); ui();
+  st.rate = snap5(p); rateBad = false; applyRate(); save(); ui();
   if (!quiet) toast('속도 ' + st.rate + '%');
 }
 function applyVol() {
@@ -982,7 +986,7 @@ function drawSheet() {
     sh.innerHTML =
       '<section><h3>단계별 속도 올리기 <button type="button" id="trOn2" class="' + (tr.on ? 'on' : '') + '">' + (tr.on ? '켜짐' : '꺼짐') + '</button></h3>' +
       '<div class="setrow"><label>시작 <input type="number" id="trStart" min="25" max="200" value="' + cfg.trStart + '">%</label><label>목표 <input type="number" id="trTarget" min="25" max="200" value="' + cfg.trTarget + '">%</label><label>한 번에 <input type="number" id="trStep" min="1" max="25" value="' + cfg.trStep + '">%씩</label><label><input type="number" id="trEvery" min="1" max="20" value="' + cfg.trEvery + '">번 반복마다</label></div></section>' +
-      '<section><h3>속도 버튼 단위</h3><div class="setrow">' + seg('rsS', 'rs', [[1, '1%'], [2, '2%'], [2.5, '2.5%'], [5, '5%'], [10, '10%']]) + '<span class="hint">− / + 버튼과 ↑ ↓ 키를 한 번 누를 때 바뀌는 만큼</span></div></section>' +
+      '<section><h3>속도 버튼 단위</h3><div class="setrow">' + seg('rsS', 'rs', [[5, '5%'], [10, '10%']]) + '<span class="hint">− / + 버튼과 ↑ ↓ 키를 한 번 누를 때 바뀌는 만큼 (유튜브 웹 플레이어는 5% 단위만 돼요)</span></div></section>' +
       '<section><h3>늦게 누름 보정</h3><div class="setrow">' + seg('latS', 'lat', [[0, '없음'], [0.15, '0.15초'], [0.3, '0.3초'], [0.5, '0.5초']]) + '<span class="hint">재생 중에 A를 찍을 때 그만큼 앞으로 당겨요 (속도에 맞춰 조절)</span></div></section>' +
       '<section><h3>반복 사이</h3><div class="setrow"><span class="lb">쉬는 시간</span>' + seg('gapS', 'gap', [[0, '없음'], [1, '1초'], [2, '2초'], [4, '4초']]) + '<label><input type="checkbox" id="ci"' + (cfg.ci ? ' checked' : '') + '> 카운트 삑 소리</label></div>' +
       (st.list ? '<div class="setrow"><span class="lb">재생목록 다음 곡</span>' + seg('nxS', 'nx', [[0, '안 넘어감'], [3, '3번'], [5, '5번'], [10, '10번'], [20, '20번']]) + '<span class="hint">구간을 이만큼 반복하면</span></div>' : '') + '</section>' +
@@ -990,10 +994,10 @@ function drawSheet() {
       '<div class="setrow"><span class="lb">B</span><span class="seg"><button type="button" data-w="B" data-d="-0.5">−0.5초</button><button type="button" data-w="B" data-d="-0.05">−0.05</button><button type="button" data-w="B" data-d="0.05">+0.05</button><button type="button" data-w="B" data-d="0.5">+0.5초</button></span></div></section>' +
       '<section><h3>키보드 · 블루투스 페달</h3><div class="keys"><span><kbd>←</kbd> <kbd>PageUp</kbd></span><span>구간 처음부터</span><span><kbd>→</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd></span><span>재생 / 정지</span><span><kbd>Enter</kbd> <kbd>M</kbd></span><span>A·B 찍기 (한 번 A, 한 번 더 B)</span><span><kbd>S</kbd></span><span>💾 구간 저장</span><span><kbd>Delete</kbd></span><span>구간 지우기</span><span><kbd>[</kbd> <kbd>]</kbd></span><span>A만 / B만</span><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>+</kbd> <kbd>−</kbd></span><span>속도 ±5%</span></div><div class="hint" style="margin-top:6px">영상 안(유튜브 화면)을 클릭한 직후엔 잠깐 키가 유튜브로 가요. 곧 이 화면이 다시 받아요.</div></section>';
     $('#trOn2').onclick = toggleTr;
-    for (const [id, lo, hi] of [['trStart', 25, 200], ['trTarget', 25, 200], ['trStep', 1, 25], ['trEvery', 1, 20]]) {
+    for (const [id, lo, hi] of [['trStart', 25, 200], ['trTarget', 25, 200], ['trStep', 5, 25], ['trEvery', 1, 20]]) {
       const inp = $('#' + id);
       inp.onkeydown = e => e.stopPropagation();
-      inp.onchange = () => { let x = parseInt(inp.value, 10); if (!isFinite(x)) x = cfg[id]; cfg[id] = clamp(x, lo, hi); inp.value = cfg[id]; saveCfg(); ui(); };
+      inp.onchange = () => { let x = parseInt(inp.value, 10); if (!isFinite(x)) x = cfg[id]; cfg[id] = clamp(x, lo, hi); if (id !== 'trEvery') cfg[id] = clamp(Math.round(cfg[id] / 5) * 5, lo, hi); inp.value = cfg[id]; saveCfg(); ui(); };
     }
     $$('#sheet .seg button[data-k]').forEach(b => b.onclick = () => { cfg[b.dataset.k] = +b.dataset.v; saveCfg(); drawSheet(); ui(); });
     $('#ci').onchange = e => { cfg.ci = e.target.checked; saveCfg(); };
