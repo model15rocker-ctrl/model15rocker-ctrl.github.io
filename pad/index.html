@@ -158,6 +158,11 @@ a{color:var(--acc)}
 .setrow input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px}
 .hint{color:var(--dim);font-size:13px}
 .sec{display:flex;gap:6px;align-items:center;padding:4px 0}
+.rrow{display:flex;align-items:center;gap:10px;padding:5px 0;font-variant-numeric:tabular-nums}
+.rrow .rr{width:46px;text-align:right;font-weight:700}.rrow.on .rr{color:var(--acc)}
+.rrow .rbar{flex:1;height:8px;border-radius:4px;background:var(--panel3);overflow:hidden}.rrow .rbar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.rrow .rv{color:var(--dim);font-size:13px;white-space:nowrap;min-width:92px;text-align:right}
+#info{cursor:pointer}
 .sec .nm{flex:1;cursor:pointer;padding:9px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:600}
 .sec .nm:hover{border-color:var(--line2)}
 .sec.on .nm{border-color:rgba(111,151,255,.6);background:var(--blueSoft)}
@@ -343,16 +348,28 @@ const DEV = (() => { let d; try { d = localStorage.getItem('ppx:dev'); if (!d) {
 const today = () => { const d = new Date(), z = x => String(x).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
 const sess = {}; // this page only: song -> times
 // practice time: only while the video is really playing. Seconds per device in s (total) and ds (per day).
-const sessT = {}, pendT = {};
+const sessT = {}, pendT = {}, pendR = {};
 function cntOf(id) {
   const c = store.get('pp:c:' + id, {}), t = today(); let tot = 0, day = 0, sec = 0, daySec = (pendT[id] || 0);
   sec = daySec;
   for (const v of Object.values(c)) if (v && typeof v === 'object') { tot += v.t || 0; day += (v.d && v.d[t]) || 0; sec += v.s || 0; daySec += (v.ds && v.ds[t]) || 0; }
-  return { tot, day, now: sess[id] || 0, sec, daySec, nowSec: sessT[id] || 0 };
+  const byRate = {};
+  for (const v of Object.values(c)) if (v && v.r) for (const [r, x] of Object.entries(v.r)) { const o = byRate[r] = byRate[r] || { t: 0, s: 0 }; o.t += x.t || 0; o.s += x.s || 0; }
+  for (const [r, x] of Object.entries(pendR[id] || {})) { const o = byRate[r] = byRate[r] || { t: 0, s: 0 }; o.s += x; }
+  return { tot, day, now: sess[id] || 0, sec, daySec, nowSec: sessT[id] || 0, byRate };
+}
+function rateHtml() {
+  const br = cntOf(st.id).byRate, rows = Object.entries(br).filter(([, x]) => x.t || x.s >= 1).sort((a, b) => a[0] - b[0]);
+  let h = '<section><h3>속도별 연습</h3>';
+  if (!rows.length) return h + '<div class="hint">아직 기록이 없어요. 구간을 반복하면 속도마다 횟수와 시간이 쌓여요.</div></section>';
+  const mx = Math.max(...rows.map(([, x]) => x.s), 1);
+  for (const [r, x] of rows) h += '<div class="rrow' + (+r === st.rate ? ' on' : '') + '"><span class="rr">' + r + '%</span><span class="rbar"><i style="width:' + Math.max(2, Math.round(x.s / mx * 100)) + '%"></i></span><span class="rv">' + x.t + '회 · ' + fmtT(x.s) + '</span></div>';
+  return h + '<div class="hint" style="margin-top:6px">이 곡 전체 · PC와 폰 합계 · 막대 길이는 시간</div></section>';
 }
 function flushTime(id) {
   const p = pendT[id]; if (!id || !p) return; pendT[id] = 0;
   const c = store.get('pp:c:' + id, {}), me = c[DEV] = c[DEV] || { t: 0, d: {} }, t = today();
+  me.r = me.r || {}; for (const [r, x] of Object.entries(pendR[id] || {})) { const o = me.r[r] = me.r[r] || { t: 0, s: 0 }; o.s = Math.round(((o.s || 0) + x) * 10) / 10; } pendR[id] = {};
   me.s = Math.round(((me.s || 0) + p) * 10) / 10; me.ds = me.ds || {}; me.ds[t] = Math.round(((me.ds[t] || 0) + p) * 10) / 10;
   const keys = Object.keys(me.ds).sort(); while (keys.length > 60) delete me.ds[keys.shift()];
   store.set('pp:c:' + id, c);
@@ -360,6 +377,7 @@ function flushTime(id) {
 function addTime(id, sec) {
   if (!id || !(sec > 0)) return;
   sessT[id] = (sessT[id] || 0) + sec; pendT[id] = (pendT[id] || 0) + sec;
+  const pr = pendR[id] = pendR[id] || {}; pr[st.rate] = (pr[st.rate] || 0) + sec;
   if (pendT[id] >= 10) flushTime(id); // write every 10 s of playing
 }
 const flushAll = () => { for (const id of Object.keys(pendT)) flushTime(id); };
@@ -371,6 +389,7 @@ function countLoop(id) {
   sess[id] = (sess[id] || 0) + 1;
   const c = store.get('pp:c:' + id, {}), me = c[DEV] = c[DEV] || { t: 0, d: {} }, t = today();
   me.t = (me.t || 0) + 1; me.d = me.d || {}; me.d[t] = (me.d[t] || 0) + 1;
+  me.r = me.r || {}; const rr = me.r[st.rate] = me.r[st.rate] || { t: 0, s: 0 }; rr.t = (rr.t || 0) + 1;
   const keys = Object.keys(me.d).sort(); while (keys.length > 60) delete me.d[keys.shift()]; // keep 60 days
   store.set('pp:c:' + id, c);
 }
@@ -382,6 +401,7 @@ function mergeCnt(a, b) { // same device: the bigger number wins (it only ever g
     m.t = Math.max(m.t || 0, v.t || 0);
     for (const [day, n] of Object.entries(v.d || {})) m.d[day] = Math.max(m.d[day] || 0, n || 0);
     if (v.s) m.s = Math.max(m.s || 0, v.s);
+    if (v.r) { m.r = m.r || {}; for (const [r, x] of Object.entries(v.r)) { const o = m.r[r] = m.r[r] || { t: 0, s: 0 }; o.t = Math.max(o.t || 0, x.t || 0); o.s = Math.max(o.s || 0, x.s || 0); } }
     if (v.ds) { m.ds = m.ds || {}; for (const [day, n] of Object.entries(v.ds)) m.ds[day] = Math.max(m.ds[day] || 0, n || 0); }
   }
   return o;
@@ -886,7 +906,7 @@ function drawSheet() {
   const sh = $('#sheet'); sh.hidden = !panel; if (!panel) return;
   setTimeout(() => { if (panel && !sh.querySelector('.shx')) { const x = el('button', 'shx'); x.type = 'button'; x.title = '닫기'; x.innerHTML = svgI('i-x'); x.onclick = () => { panel = ''; drawSheet(); ui(); }; sh.prepend(x); } }, 0);
   if (panel === 'sec') {
-    sh.innerHTML = '<section><h3>이 곡의 구간</h3><div id="secList"></div><div class="setrow" style="margin-top:10px"><button type="button" class="pri" id="sv2"><svg class="ic"><use href="#i-save"/></svg>지금 A·B를 새 구간으로 저장</button></div><div class="hint">구간 이름을 누르면 그 구간·속도로 바뀌어요. 저장한 구간을 불러온 뒤 A·B나 속도를 바꾸면 그 구간에 자동으로 반영돼요.</div></section>';
+    sh.innerHTML = '<section><h3>이 곡의 구간</h3><div id="secList"></div><div class="setrow" style="margin-top:10px"><button type="button" class="pri" id="sv2"><svg class="ic"><use href="#i-save"/></svg>지금 A·B를 새 구간으로 저장</button></div><div class="hint">구간 이름을 누르면 그 구간·속도로 바뀌어요. 저장한 구간을 불러온 뒤 A·B나 속도를 바꾸면 그 구간에 자동으로 반영돼요.</div></section>' + rateHtml();
     const box = $('#secList');
     if (!st.secs.length) box.append(el('div', 'hint', '아직 저장한 구간이 없어요. A·B를 잡고 💾 저장을 누르세요.'));
     st.secs.forEach((s, i) => {
@@ -958,8 +978,9 @@ $('#up').onclick = () => setRate(st.rate + (cfg.rs || 5));
 $('#loop').onclick = toggleLoop;
 $('#trBtn').onclick = toggleTr;
 $('#secBtn').onclick = () => showPanel('sec');
+$('#info').onclick = () => showPanel('sec'); // tap the counts to see them per speed
 $('#gear').onclick = () => showPanel('set');
-document.addEventListener('pointerdown', e => { if (panel && !$('#sheet').contains(e.target) && !e.target.closest('#gear,#secBtn,#sv')) { panel = ''; drawSheet(); } });
+document.addEventListener('pointerdown', e => { if (panel && !$('#sheet').contains(e.target) && !e.target.closest('#gear,#secBtn,#sv,#info')) { panel = ''; drawSheet(); } });
 
 // ---------- keyboard / pedal ----------
 const keyMap = { ArrowLeft: 'back', PageUp: 'back', ArrowRight: 'play', PageDown: 'play', ' ': 'play', Enter: 'mark', m: 'mark', M: 'mark', s: 'save', S: 'save',
