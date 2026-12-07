@@ -734,7 +734,7 @@ function showErr(code) {
 }
 $('#errHome').onclick = () => go();
 // ---------- new version check: the browser may keep an old copy of this page for a while ----------
-const BUILD = '2026-12-07a';
+const BUILD = '2026-12-07b';
 async function verCheck() {
   try {
     const t = await (await fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' })).text();
@@ -784,7 +784,7 @@ function applyVol() {
 function volBy(d) {
   const v = clamp((cfg.vol ?? 30) + d, 0, 100); cfg.vol = v; cfg.muted = false; saveCfg();
   if (P && ready) applyVol();
-  toast('볼륨 ' + v);
+  toast('볼륨 ' + v); info();
 }
 function watchVol() { // remember the volume the user sets in YouTube's own control
   if (!P || !ready) return;
@@ -1134,6 +1134,7 @@ function info() {
   const sp = (a, b) => '<span>' + a + ' <b>' + b + '</b></span>';
   if (st.id) { const c = cntOf(st.id); s += sp('지금', c.now + '회 · ' + fmtT(c.nowSec)) + sp('오늘', c.day + '회 · ' + fmtT(c.daySec)) + sp('누적', c.tot + '회 · ' + fmtT(c.sec)); }
   if (tr.on) s += sp('다음 속도까지', Math.max(0, cfg.trEvery - tr.done) + '번');
+  s += sp('볼륨', cfg.muted ? '음소거' : (cfg.vol ?? 30));
   if ($('#info').innerHTML !== s) $('#info').innerHTML = s;
 }
 
