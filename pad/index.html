@@ -415,7 +415,7 @@ function addTime(id, sec) {
 const flushAll = () => { for (const id of Object.keys(pendT)) flushTime(id); };
 addEventListener('pagehide', flushAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushAll(); });
-const fmtT = x => { x = Math.floor(x || 0); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60); return h ? h + '시간 ' + m + '분' : m ? m + '분' : x + '초'; };
+const fmtT = x => { x = Math.floor(x || 0); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60); return h ? h + '시간 ' + m + '분' : m ? m + '분 ' + (x % 60) + '초' : x + '초'; };
 function countLoop(id) {
   if (!id) return;
   sess[id] = (sess[id] || 0) + 1;
@@ -734,7 +734,7 @@ function showErr(code) {
 }
 $('#errHome').onclick = () => go();
 // ---------- new version check: the browser may keep an old copy of this page for a while ----------
-const BUILD = '2026-12-05c';
+const BUILD = '2026-12-05d';
 async function verCheck() {
   try {
     const t = await (await fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' })).text();
