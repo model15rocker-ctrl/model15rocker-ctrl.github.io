@@ -335,9 +335,9 @@ kbd{background:var(--panel3);border:1px solid var(--line2);border-bottom-width:2
     <button id="sv" class="ib pri" type="button" title="지금 구간을 저장 (S)"><svg class="ic"><use href="#i-save"/></svg><span class="lb">저장</span></button>
    </div>
    <div class="grp spd">
-    <button id="dn" class="ib" type="button" title="속도 −5% (↓ / −)">−5%</button>
+    <button id="dn" class="ib" type="button" title="속도 −5% (−)">−5%</button>
     <div id="rate">100%<small>속도</small></div>
-    <button id="up" class="ib" type="button" title="속도 +5% (↑ / +)">+5%</button>
+    <button id="up" class="ib" type="button" title="속도 +5% (+)">+5%</button>
    </div>
    <div class="grp tog">
     <button id="loop" class="ib" type="button" title="구간 반복 켜기/끄기"><svg class="ic"><use href="#i-repeat"/></svg><span class="lb">반복</span></button>
@@ -734,7 +734,7 @@ function showErr(code) {
 }
 $('#errHome').onclick = () => go();
 // ---------- new version check: the browser may keep an old copy of this page for a while ----------
-const BUILD = '2026-12-05d';
+const BUILD = '2026-12-07a';
 async function verCheck() {
   try {
     const t = await (await fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' })).text();
@@ -779,6 +779,12 @@ function setRate(p, quiet) {
 function applyVol() {
   if (!P || !ready) return;
   try { P.setVolume(cfg.vol ?? 30); if (cfg.muted) P.mute(); else P.unMute(); lastVol = (cfg.vol ?? 30) + (cfg.muted ? 'm' : ''); } catch (e) {}
+}
+// ↑ ↓ keys: volume ±5
+function volBy(d) {
+  const v = clamp((cfg.vol ?? 30) + d, 0, 100); cfg.vol = v; cfg.muted = false; saveCfg();
+  if (P && ready) applyVol();
+  toast('볼륨 ' + v);
 }
 function watchVol() { // remember the volume the user sets in YouTube's own control
   if (!P || !ready) return;
@@ -1011,13 +1017,13 @@ function drawSheet() {
     sh.innerHTML =
       '<section><h3>단계별 속도 올리기 <button type="button" id="trOn2" class="' + (tr.on ? 'on' : '') + '">' + (tr.on ? '켜짐' : '꺼짐') + '</button></h3>' +
       '<div class="setrow"><label>시작 <input type="number" id="trStart" min="25" max="200" value="' + cfg.trStart + '">%</label><label>목표 <input type="number" id="trTarget" min="25" max="200" value="' + cfg.trTarget + '">%</label><label>한 번에 <input type="number" id="trStep" min="1" max="25" value="' + cfg.trStep + '">%씩</label><label><input type="number" id="trEvery" min="1" max="20" value="' + cfg.trEvery + '">번 반복마다</label></div></section>' +
-      '<section><h3>속도 버튼 단위</h3><div class="setrow">' + seg('rsS', 'rs', [[5, '5%'], [10, '10%']]) + '<span class="hint">− / + 버튼과 ↑ ↓ 키를 한 번 누를 때 바뀌는 만큼 (유튜브 웹 플레이어는 5% 단위만 돼요)</span></div></section>' +
+      '<section><h3>속도 버튼 단위</h3><div class="setrow">' + seg('rsS', 'rs', [[5, '5%'], [10, '10%']]) + '<span class="hint">− / + 버튼과 + − 키를 한 번 누를 때 바뀌는 만큼 (유튜브 웹 플레이어는 5% 단위만 돼요)</span></div></section>' +
       '<section><h3>늦게 누름 보정</h3><div class="setrow">' + seg('latS', 'lat', [[0, '없음'], [0.15, '0.15초'], [0.3, '0.3초'], [0.5, '0.5초']]) + '<span class="hint">재생 중에 A를 찍을 때 그만큼 앞으로 당겨요 (속도에 맞춰 조절)</span></div></section>' +
       '<section><h3>반복 사이</h3><div class="setrow"><span class="lb">쉬는 시간</span>' + seg('gapS', 'gap', [[0, '없음'], [1, '1초'], [2, '2초'], [4, '4초']]) + '<label><input type="checkbox" id="ci"' + (cfg.ci ? ' checked' : '') + '> 카운트 삑 소리</label></div>' +
       (st.list ? '<div class="setrow"><span class="lb">재생목록 다음 곡</span>' + seg('nxS', 'nx', [[0, '안 넘어감'], [3, '3번'], [5, '5번'], [10, '10번'], [20, '20번']]) + '<span class="hint">구간을 이만큼 반복하면</span></div>' : '') + '</section>' +
       '<section><h3>A·B 미세 조정</h3><div class="setrow"><span class="lb">A</span><span class="seg"><button type="button" data-w="A" data-d="-0.5">−0.5초</button><button type="button" data-w="A" data-d="-0.05">−0.05</button><button type="button" data-w="A" data-d="0.05">+0.05</button><button type="button" data-w="A" data-d="0.5">+0.5초</button></span></div>' +
       '<div class="setrow"><span class="lb">B</span><span class="seg"><button type="button" data-w="B" data-d="-0.5">−0.5초</button><button type="button" data-w="B" data-d="-0.05">−0.05</button><button type="button" data-w="B" data-d="0.05">+0.05</button><button type="button" data-w="B" data-d="0.5">+0.5초</button></span></div></section>' +
-      '<section><h3>키보드 · 블루투스 페달</h3><div class="keys"><span><kbd>←</kbd> <kbd>PageUp</kbd></span><span>구간 처음부터</span><span><kbd>→</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd></span><span>재생 / 정지</span><span><kbd>Enter</kbd> <kbd>M</kbd></span><span>A·B 찍기 (한 번 A, 한 번 더 B)</span><span><kbd>S</kbd></span><span>💾 구간 저장</span><span><kbd>Delete</kbd></span><span>구간 지우기</span><span><kbd>[</kbd> <kbd>]</kbd></span><span>A만 / B만</span><span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>+</kbd> <kbd>−</kbd></span><span>속도 ±5%</span></div><div class="hint" style="margin-top:6px">영상 안(유튜브 화면)을 클릭한 직후엔 잠깐 키가 유튜브로 가요. 곧 이 화면이 다시 받아요.</div></section>';
+      '<section><h3>키보드 · 블루투스 페달</h3><div class="keys"><span><kbd>←</kbd> <kbd>PageUp</kbd></span><span>구간 처음부터</span><span><kbd>→</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd></span><span>재생 / 정지</span><span><kbd>Enter</kbd> <kbd>M</kbd></span><span>A·B 찍기 (한 번 A, 한 번 더 B)</span><span><kbd>S</kbd></span><span>💾 구간 저장</span><span><kbd>Delete</kbd></span><span>구간 지우기</span><span><kbd>[</kbd> <kbd>]</kbd></span><span>A만 / B만</span><span><kbd>↑</kbd> <kbd>↓</kbd></span><span>볼륨 ±5</span><span><kbd>+</kbd> <kbd>−</kbd></span><span>속도 ±5%</span></div><div class="hint" style="margin-top:6px">영상 안(유튜브 화면)을 클릭한 직후엔 잠깐 키가 유튜브로 가요. 곧 이 화면이 다시 받아요.</div></section>';
     $('#trOn2').onclick = toggleTr;
     for (const [id, lo, hi] of [['trStart', 25, 200], ['trTarget', 25, 200], ['trStep', 5, 25], ['trEvery', 1, 20]]) {
       const inp = $('#' + id);
@@ -1080,14 +1086,14 @@ document.addEventListener('pointerdown', e => { if (panel && !$('#sheet').contai
 
 // ---------- keyboard / pedal ----------
 const keyMap = { ArrowLeft: 'back', PageUp: 'back', ArrowRight: 'play', PageDown: 'play', ' ': 'play', Enter: 'mark', m: 'mark', M: 'mark', s: 'save', S: 'save',
-  '[': 'A', ']': 'B', ArrowUp: 'up', ArrowDown: 'down', '+': 'up', '=': 'up', '-': 'down', '_': 'down', Delete: 'clear' };
+  '[': 'A', ']': 'B', ArrowUp: 'vup', ArrowDown: 'vdn', '+': 'up', '=': 'up', '-': 'down', '_': 'down', Delete: 'clear' };
 window.addEventListener('keydown', e => {
   if ($('#pr').hidden) return;
   const act = keyMap[e.key]; if (!act || e.ctrlKey || e.altKey || e.metaKey) return;
   const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
   e.preventDefault();
-  if (e.repeat && act !== 'up' && act !== 'down') return;
-  ({ back: () => goA(true), play: togglePlay, mark, save: () => addSection(), A: setA, B: setB, clear: clearRange, up: () => setRate(st.rate + (cfg.rs || 5)), down: () => setRate(st.rate - (cfg.rs || 5)) })[act]();
+  if (e.repeat && !/^(up|down|vup|vdn)$/.test(act)) return;
+  ({ back: () => goA(true), play: togglePlay, mark, save: () => addSection(), A: setA, B: setB, clear: clearRange, up: () => setRate(st.rate + (cfg.rs || 5)), down: () => setRate(st.rate - (cfg.rs || 5)), vup: () => volBy(5), vdn: () => volBy(-5) })[act]();
 }, true);
 // Clicking inside the YouTube frame sends keys there; take focus back shortly after so pedals keep working.
 window.addEventListener('blur', () => setTimeout(() => {
@@ -1106,7 +1112,7 @@ function ui() {
   const r = $('#rate'), real = ready ? Math.round(actualRate() * 100) : st.rate;
   r.innerHTML = st.rate + '%<small>' + (rateBad ? '실제 ' + real + '%' : '속도') + '</small>';
   r.classList.toggle('warn', rateBad);
-  const rs = cfg.rs || 5; if ($('#dn').textContent !== '−' + rs + '%') { $('#dn').textContent = '−' + rs + '%'; $('#up').textContent = '+' + rs + '%'; $('#dn').title = '속도 −' + rs + '% (↓ / −)'; $('#up').title = '속도 +' + rs + '% (↑ / +)'; }
+  const rs = cfg.rs || 5; if ($('#dn').textContent !== '−' + rs + '%') { $('#dn').textContent = '−' + rs + '%'; $('#up').textContent = '+' + rs + '%'; $('#dn').title = '속도 −' + rs + '% (−)'; $('#up').title = '속도 +' + rs + '% (+)'; }
   $('#loop').classList.toggle('on', loopActive());
   lab('#loop', loopActive() ? '반복 켜짐' : '반복');
   $('#trBtn').classList.toggle('on', tr.on);
