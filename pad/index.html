@@ -467,7 +467,8 @@ function mergeCnt(a, b) { // same device: the bigger number wins (it only ever g
   }
   return o;
 }
-const cfg = Object.assign({ gap: 0, ci: true, trStart: 60, trTarget: 100, trStep: 5, trEvery: 3, lat: 0.3, nx: 0, rs: 5, vol: 30, muted: false }, store.get('pp:cfg', {}));
+const cfg = Object.assign({ gap: 0, ci: true, trStart: 60, trTarget: 100, trStep: 5, trEvery: 3, lat: 0, nx: 0, rs: 5, vol: 30, muted: false }, store.get('pp:cfg', {}));
+if (!cfg.latV) { cfg.lat = 0; cfg.latV = 1; } // A used to land 0.3 s early by default; old saved settings start from "none" once
 if (cfg.rs !== 5 && cfg.rs !== 10) cfg.rs = 5;
 cfg.trStep = Math.max(5, Math.round((cfg.trStep || 5) / 5) * 5); cfg.trStart = snap5(cfg.trStart); cfg.trTarget = snap5(cfg.trTarget);
 if (cfg.vol != null && cfg.vol <= 1) cfg.vol = Math.round(cfg.vol * 100); // extension stored 0..1
@@ -659,7 +660,7 @@ function loadState(id) {
   const s = store.get('pp:v:' + id, {});
   Object.assign(st, { id, A: s.A ?? null, B: s.B ?? null, rate: snap5(s.rate || 100), loopOn: s.loopOn !== false, secs: Array.isArray(s.secs) ? s.secs : [], cur: Number.isInteger(s.cur) ? s.cur : -1, title: s.title || '', u: s.u || 0, loops: 0 });
   if (st.cur >= st.secs.length) st.cur = -1;
-  markStage = 0; tr.done = 0;
+  markStage = 0; tr.done = 0; zw = null;
   if (tr.on && st.cur < 0) st.rate = cfg.trStart;
 }
 const RG = { ab: o => [o.A ?? null, o.B ?? null], rate: o => o.rate, secs: o => o.secs || [], cur: o => o.cur ?? -1 };
@@ -763,7 +764,7 @@ function showErr(code) {
 }
 $('#errHome').onclick = () => go();
 // ---------- new version check: the browser may keep an old copy of this page for a while ----------
-const BUILD = '2026-12-19a';
+const BUILD = '2026-12-23a';
 async function verCheck() {
   try {
     const t = await (await fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' })).text();
@@ -894,7 +895,7 @@ function setB() {
   toast('구간 ' + fmt(st.A) + '–' + fmt(st.B) + ' 반복 · 마음에 들면 💾 저장'); goA(true);
 }
 function mark() { if (markStage === 0 || st.A == null) setA(); else setB(); }
-function clearRange() { newRange(); st.A = st.B = null; markStage = 0; save(); ui(); toast('A·B 구간을 지웠어요 (저장한 구간은 그대로)'); }
+function clearRange() { newRange(); zw = null; st.A = st.B = null; markStage = 0; save(); ui(); toast('A·B 구간을 지웠어요 (저장한 구간은 그대로)'); }
 function toggleLoop() { st.loopOn = !st.loopOn; save(); ui(); toast(st.loopOn ? '구간 반복 켜짐' : '구간 반복 꺼짐'); }
 function addSection() {
   if (!(st.A != null && st.B != null && st.B > st.A)) { toast('먼저 A·B 구간을 정하세요 (A 찍기 두 번)'); return; }
@@ -906,15 +907,31 @@ function addSection() {
 }
 function useSection(i) {
   const s = st.secs[i]; if (!s) return;
-  st.cur = i; st.A = s.A; st.B = s.B; st.loops = 0; tr.done = 0; markStage = 0; st.loopOn = true;
+  zw = null; st.cur = i; st.A = s.A; st.B = s.B; st.loops = 0; tr.done = 0; markStage = 0; st.loopOn = true;
   setRate(s.r || 100, true); save();
   goA(playing()); toast(s.n + ' · ' + st.rate + '%');
 }
 
 // ---------- bars ----------
+// The zoomed bar keeps its window while A and B are being set, so a mark stays where it was put.
+// It is fitted again only when a song or section is opened, the range is cleared, a mark falls outside it,
+// or A and B get too close together to grab.
+let zw = null;
 function zoomWin() {
   if (drag && drag.bar === 'zoom') return [drag.lo, drag.hi];
   const d = dur(); if (!d) return [0, 1];
+  if (st.A == null) return zw = zoomFit(d);
+  const hasB = st.B != null && st.B > st.A;
+  if (!zw || zw[1] > d + 0.5 || st.A < zw[0] || st.A > zw[1] || hasB && (st.B > zw[1] || (st.B - st.A) / (zw[1] - zw[0]) * $('#zoom').clientWidth < 24)) zw = zoomFit(d);
+  if (!hasB) { const t = curTime(), lo = zw[0]; if (t > lo + (zw[1] - lo) * 0.95) zw = [lo, Math.min(d, lo + (t - lo) / 0.95)]; } // widen so the playhead stays in view until B
+  return zw;
+}
+function zoomEdge() { // a mark dragged to the very edge: open some room on that side so it can go further
+  const d = dur(); if (!zw || !d || st.A == null || st.B == null) return;
+  const [lo, hi] = zw, w = hi - lo;
+  zw = [st.A - lo < w * 0.02 ? Math.max(0, lo - w * 0.25) : lo, hi - st.B < w * 0.02 ? Math.min(d, hi + w * 0.25) : hi];
+}
+function zoomFit(d) {
   let lo, hi;
   if (st.A != null && st.B != null && st.B > st.A) { const p = clamp((st.B - st.A) * 0.4, 2, 8); lo = st.A - p; hi = st.B + p; }
   else if (st.A != null) { lo = st.A - 4; hi = st.A + 12; }
@@ -987,6 +1004,7 @@ function onUp(e) {
     if (loopActive() && (t < st.A - 0.05 || t > st.B)) { st.loopOn = false; save(); toast('구간 밖으로 이동 · 반복 꺼짐 (🔁 반복으로 다시 켜기)'); }
   } else if (!d.moved) { seekTo(d.anchor); lastLoop = performance.now(); }
   else {
+    zoomEdge();
     if (d.mode === 'new') st.loopOn = true;
     st.loops = 0; tr.done = 0; save();
     if (d.mode !== 'B') goA(playing()); else if (curTime() > st.B) goA(playing());
